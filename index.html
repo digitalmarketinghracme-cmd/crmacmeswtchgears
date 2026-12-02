@@ -162,32 +162,50 @@ h3{position:relative;padding-left:12px}h3::before{content:'';position:absolute;l
 .cat .ca button{padding:8px 12px}
 .c[data-k="Important leads"]>.k::after{content:''}.g>.c:nth-child(6)::before{background:linear-gradient(180deg,#f59e0b,#ef4444)}
 </style><script>
-/* Download fix: defined first, so the older code below it is skipped */
+/* Download fix for browsers, phones and the Android APK (WebView). Every PDF / Excel / backup / catalog download goes through this one function. */
+(function(){
+const MT={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',csv:'text/csv'};
+const UA=navigator.userAgent,MOB=/Android|iPhone|iPad|iPod/i.test(UA),WV=/; wv\)|WebView/i.test(UA);
+const say=m=>{try{if(typeof toast==='function')toast(m)}catch(x){}};
+const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+function anchor(url,fn){const a=document.createElement('a');a.href=url;a.download=fn;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1500)}
+/* manual save box: the buttons are real taps, so Share / Download are always allowed by the phone */
+function panel(b,fn,type){const old=document.getElementById('dlp');if(old)old.remove();const url=URL.createObjectURL(b);
+ const d=document.createElement('div');d.id='dlp';d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(8,14,32,.6);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Inter,system-ui,sans-serif';
+ const box=document.createElement('div');box.style.cssText='background:#fff;color:#18203a;border-radius:18px;padding:22px;max-width:380px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.4)';
+ const h=document.createElement('div');h.style.cssText='font-weight:800;font-size:16px;margin-bottom:4px';h.textContent='File ready';
+ const p=document.createElement('div');p.style.cssText='font-size:13px;color:#6a7391;word-break:break-all;margin-bottom:14px';p.textContent=fn+' ('+Math.max(1,Math.round(b.size/1024))+' KB)';
+ const mk=(t,bg,fg,fn2)=>{const x=document.createElement('button');x.textContent=t;x.style.cssText='display:block;width:100%;margin:8px 0 0;padding:12px;border:0;border-radius:12px;font-weight:700;font-size:14px;background:'+bg+';color:'+fg;x.onclick=fn2;return x};
+ const close=()=>{d.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
+ box.append(h,p);
+ if(navigator.canShare){const f=new File([b],fn,{type:b.type||type});let ok=false;try{ok=navigator.canShare({files:[f]})}catch(x){}
+  if(ok)box.append(mk('Share / Save to phone','#2f6bff','#fff',async()=>{try{await navigator.share({files:[f],title:fn});close()}catch(e){if(!e||e.name!=='AbortError')say('Sharing failed – try Download')}}))}
+ box.append(mk('Download','#12a05c','#fff',()=>{anchor(url,fn);say('Downloading: '+fn)}));
+ box.append(mk('Open','#eef1fa','#18203a',()=>{window.open(url,'_blank')}));
+ box.append(mk('Close','transparent','#6a7391',close));
+ d.append(box);document.body.appendChild(d)}
 window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{
-  const ext=(filename.split('.').pop()||'').toLowerCase();
-  const type={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',csv:'text/csv'}[ext]||'application/octet-stream';
-  const b=data instanceof Blob?data:new Blob([data],{type});
-  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if(isIOS&&navigator.canShare){
-    try{const f=new File([b],filename,{type:b.type||type});
-      if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:filename});return{status:'shared'}}}
-    catch(e){if(e&&e.name==='AbortError')return{status:'cancelled'}}
-  }
-  const url=URL.createObjectURL(b);
-  const a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-  if(typeof toast==='function')toast('Saved: '+filename+' (check your Downloads folder)');
-  return{status:'saved'}
-}}:null};
-window.addEventListener('unhandledrejection',ev=>{if(typeof toast==='function')toast('Error: '+((ev.reason&&ev.reason.message)||ev.reason))});
-window.addEventListener('error',ev=>{if(typeof toast==='function')toast('Error: '+ev.message)});
+ const ext=(filename.split('.').pop()||'').toLowerCase(),type=MT[ext]||'application/octet-stream';
+ const b=data instanceof Blob?data:new Blob([data],{type});
+ /* 1. native bridge added by the APK (see android-apk-patch.md) */
+ try{const N=window.AndroidDownloader||window.Android;if(N&&typeof N.saveBase64==='function'){N.saveBase64(filename,b.type||type,await b64(b));return{status:'saved'}}}catch(e){}
+ /* 2. Capacitor apps */
+ try{const C=window.Capacitor,P=C&&C.Plugins;if(C&&C.isNativePlatform&&C.isNativePlatform()&&P&&P.Filesystem){const w=await P.Filesystem.writeFile({path:filename,data:await b64(b),directory:'DOCUMENTS',recursive:true});say('Saved in Documents: '+filename);if(P.Share){try{await P.Share.share({title:filename,url:w.uri})}catch(e){}}return{status:'saved'}}}catch(e){}
+ /* 3. phone share sheet (WhatsApp, Drive, Files ...) */
+ if(MOB&&navigator.canShare){try{const f=new File([b],filename,{type:b.type||type});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:filename});return{status:'shared'}}}
+  catch(e){if(e&&e.name==='AbortError')return{status:'cancelled'};panel(b,filename,type);return{status:'ready'}}}
+ /* 4. APK / WebView without a bridge: show the save box */
+ if(WV){panel(b,filename,type);return{status:'ready'}}
+ /* 5. normal browser */
+ const url=URL.createObjectURL(b);anchor(url,filename);setTimeout(()=>URL.revokeObjectURL(url),60000);
+ say('Saved: '+filename+' (check your Downloads folder)');return{status:'saved'}}}:null};
+})();
 </script><script>/* Standalone mode: browser download instead of the claude.ai downloads capability */
 window.claude=window.claude||{use:async n=>n==='downloads'?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return{status:'saved'}}}:null};</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script></head><body>
 <div class="app"><nav class="sb" id="nav"><h1><img id="sbl" alt="ACME Switchgears" style="display:block;width:100%;max-width:170px;height:auto;margin:0 0 8px;object-fit:contain"><small>CRM &amp; ERP</small></h1></nav><main id="m"></main></div><div id="pr"></div><div id="mo"></div>
 <script>
-const CO={n:'ACME SWITCHGEARS',a:'107, Angappa Naicken Street, George Town, Chennai, Tamil Nadu – 600001',g:'33AASFA3221F1ZU',p:'+91-44-42061113 / 42061114 / 43851115',e:'acmeswitchgears@ymail.com'};
+const CO={n:'ACME SWITCHGEARS',a:'107, Angappa Naicken Street, George Town, Chennai, Tamil Nadu – 600001',g:'33AASFA3221F1ZU',p:'+91-44-42061113 / 42061114 / 43851115 / +91 81110 09954',e:'acmekinco@gmail.com'};
 const $=s=>document.querySelector(s);
 /* Declare the current-user state before any CRM functions can reference it. */
 let USERS=[],CU=null,SBS=null;
@@ -465,7 +483,7 @@ const CK=[[/proxim/i,'Proximity Sensors'],[/photo/i,'Photoelectric Sensors'],[/e
 const guess=n=>({brand:BR.find(b=>n.toLowerCase().includes(b.toLowerCase()))||'Other',cat:(CK.find(k=>k[0].test(n))||[0,'Automation Components'])[1]});
 function pasteP(){$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:640px"><h3>Add products from Excel</h3><p class="k">1) Open your ACME_OVERALL_STOCK.xlsx &nbsp; 2) Click inside the sheet, press Ctrl+A then Ctrl+C &nbsp; 3) Paste here (Ctrl+V) &nbsp; 4) Click "Add products".<br>One product per line. If the first row has headings (Name, Stock, Price…), those columns are picked up too.</p><textarea id="pt" rows="12" placeholder="Paste product names here…"></textarea><p><button onclick="pasteGo()">Add products</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 function pasteGo(){const rows=$('#pt').value.split(/\r?\n/).map(l=>l.split('\t')).filter(r=>r.some(v=>v.trim()));if(!rows.length){toast('Paste the product names first');return}$('#mo').innerHTML='';impGo(rows)}
-function impPick(){const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.onchange=()=>impRead(i.files[0]);i.click()}
+function impPick(){const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{impRead(i.files[0]);setTimeout(()=>i.remove(),500)};i.click()}
 function impRead(f){if(!f)return;if(!window.XLSX){toast('Excel library did not load. Check your connection.');return}const r=new FileReader();r.onload=()=>{try{const wb=XLSX.read(r.result,{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false}).filter(x=>x.some(v=>String(v).trim()));impGo(rows)}catch(x){toast('Could not read that file')}};r.readAsArrayBuffer(f)}
 function impGo(rows){if(!rows.length){toast('The file is empty');return}
 const M={name:/name|item|product|desc|particular/i,code:/code|sku|part/i,brand:/brand|make/i,cat:/categ|group/i,hsn:/hsn/i,gst:/gst|tax/i,buy:/buy|purchase|cost/i,sell:/sell|price|rate|mrp/i,stock:/stock|qty|quantity|closing|balance/i,min:/\bmin|reorder/i,unit:/unit|uom/i};
@@ -478,7 +496,7 @@ add.push({name:nm,code:tx(map.code),brand:tx(map.brand)||g.brand,cat:tx(map.cat)
 if(!add.length){toast(dup?'All '+dup+' items already exist':'No items found');return}
 ask(`Found <b>${add.length}</b> new item(s)${dup?` (${dup} duplicates skipped)`:''}. Add them to Products? Brand and category are guessed from the name; GST defaults to 18% – you can edit any item afterwards.`,()=>{add.forEach(p=>{p.id=S.seq.products=(S.seq.products||100)+1;if(!p.code)p.code='ACM-'+String(p.id).padStart(4,'0');S.products.push(p)});sv();go('products');toast(add.length+' products added')})}
 /* ===== Backup restore ===== */
-function restore(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.products||!o.customers)throw 0;ask('Replace all current data with this backup?',()=>{S=o;ext();sv();go('dash')})}catch(x){toast('That is not a valid backup file')}};r.readAsText(i.files[0])};i.click()}
+function restore(){const i=document.createElement('input');i.type='file';i.accept='.json';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{setTimeout(()=>i.remove(),500);const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.products||!o.customers)throw 0;ask('Replace all current data with this backup?',()=>{S=o;ext();sv();go('dash')})}catch(x){toast('That is not a valid backup file')}};r.readAsText(i.files[0])};i.click()}
 /* ===== Richer dashboard ===== */
 const d0=dash;V.dash=()=>{d0();const inv=S.invoices,G=i=>calc(i.items,i.intra).grand;
 const bar=(rows,fmt=x=>x)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(r=>`<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span>${e(r[0])}</span><b>${fmt(r[1])}</b></div><div style="height:7px;background:var(--bd);border-radius:4px"><div style="height:7px;width:${r[1]/mx*100}%;background:var(--bl);border-radius:4px"></div></div></div>`).join('')||'<div class="k">No data yet</div>'};
@@ -674,48 +692,58 @@ ${adm?`<select id="eren" style="max-width:200px" onchange="ERF.en=this.value;erR
 <button onclick="erEdit(0)">+ Add report</button>
 ${adm?`<button class="b2" onclick="erExport('xlsx')">Excel</button><button class="b2" onclick="erExport('pdf')">PDF</button>`:''}
 <button class="bd" id="erbulk" onclick="erBulk()" style="display:none">Remove selected</button></div>
-<div class="c tw"><table><thead><tr><th style="width:30px"><input type="checkbox" id="erall" style="width:auto" onchange="erSelAll(this.checked)"></th><th>Engineer</th><th>Customer company</th><th>Area</th><th>Phone</th><th>Product</th><th>Status</th><th>Visit date</th><th>Remarks</th><th></th></tr></thead><tbody id="ert"></tbody></table></div><p class="k" id="erk"></p>`;
+<div class="c tw"><table><thead><tr><th style="width:30px"><input type="checkbox" id="erall" style="width:auto" onchange="erSelAll(this.checked)"></th><th>Engineer</th><th>Customer company</th><th>Area</th><th>Product</th><th>Status</th><th>Visit date</th><th>Remarks</th><th></th></tr></thead><tbody id="ert"></tbody></table></div><p class="k" id="erk"></p>`;
 erRows()}
 function erRows(){const all=erFiltered(),vis=erVis();
 $('#erc').innerHTML=`<div class="g">${ERST.map(s=>`<div class="c" style="cursor:pointer;${ERF.st===s?'outline:2px solid '+ERCOL[s]:''}" onclick="ERF.st=ERF.st==='${s}'?'':'${s}';ereports()"><div class="k">${s}</div><div class="v">${vis.filter(r=>r.status===s).length}</div></div>`).join('')}</div>`;
-$('#ert').innerHTML=all.map(r=>`<tr><td><input type="checkbox" style="width:auto" ${ERSEL.has(r.id)?'checked':''} onchange="erSel(${r.id},this.checked)"></td><td>${e(r.owner)}</td><td>${e(r.company)}</td><td>${e(arx(r.area))}</td><td>${e(r.phone)}</td><td>${e(r.product)}</td><td>${erTag(r.status)}</td><td>${fd(r.visit)}</td><td style="white-space:normal;min-width:160px">${e(r.remarks)}</td><td class="r">${erOwn(r)?`<button class="b2" onclick="erEdit(${r.id})">Edit</button> <button class="bd" onclick="erDel(${r.id})">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10">No reports yet. Use “+ Add report” to create one.</td></tr>';
+$('#ert').innerHTML=all.map(r=>`<tr><td><input type="checkbox" style="width:auto" ${ERSEL.has(r.id)?'checked':''} onchange="erSel(${r.id},this.checked)"></td><td>${e(r.owner)}</td><td>${e(r.company)}</td><td>${e(arx(r.area))}</td><td>${e(r.product)}</td><td>${erTag(r.status)}</td><td>${fd(r.visit)}</td><td style="white-space:normal;min-width:160px">${e(r.remarks)}</td><td class="r">${erOwn(r)?`<button class="b2" onclick="erEdit(${r.id})">Edit</button> <button class="bd" onclick="erDel(${r.id})">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9">No reports yet. Use “+ Add report” to create one.</td></tr>';
 $('#erk').textContent=all.length+' report(s)'+(ME().eng?' – you can see and manage only your own reports.':'');
 erSelUI()}
 function erSel(id,on){on?ERSEL.add(id):ERSEL.delete(id);erSelUI()}
 function erSelAll(on){ERSEL=new Set(on?erFiltered().filter(erOwn).map(r=>r.id):[]);document.querySelectorAll('#ert input[type=checkbox]').forEach(c=>c.checked=on);erSelUI()}
 function erSelUI(){const b=$('#erbulk');if(b){b.style.display=ERSEL.size?'':'none';b.textContent='Remove selected ('+ERSEL.size+')'}}
+function erRowHTML(r,n,multi){
+const custs=(S.customers||[]).map(c=>c.name).filter(Boolean);
+return `<div class="erow c" style="padding:14px;margin-bottom:12px;position:relative"><div class="f">
+<div><label>Customer company name</label><input class="er_company" list="er_cl" placeholder="Type or pick a customer" value="${e(r.company||'')}"></div>
+<div><label>Area</label><select class="er_area">${AREAS.map(a=>`<option ${a===(r.area||'Not set')?'selected':''}>${e(a)}</option>`).join('')}</select></div>
+<div><label>Product name</label><input class="er_product" value="${e(r.product||'')}"></div>
+<div><label>Product status</label><select class="er_status">${ERST.map(s=>`<option ${s===(r.status||'New Enquiry')?'selected':''}>${s}</option>`).join('')}</select></div>
+<div class="w"><label>Remarks</label><textarea class="er_remarks" rows="2" style="width:100%">${e(r.remarks||'')}</textarea></div>
+</div>${multi?`<button class="bd" style="margin-top:8px" onclick="erDropRow(this)">Remove this row</button>`:''}</div>`}
+function erAddRow(){const box=$('#er_rows');box.insertAdjacentHTML('beforeend',erRowHTML({},0,true));box.lastElementChild.querySelector('.er_company').focus()}
+function erDropRow(b){const box=$('#er_rows');if(box.children.length<2){toast('At least one row is needed');return}b.closest('.erow').remove()}
 function erEdit(id){const adm=!ME().eng,r=id?erAll().find(x=>x.id==id):{};
 if(id&&!erOwn(r)){toast('You can only edit your own reports');return}
 const users=[...new Set([...USERS.filter(u=>u.r==='Engineer').map(u=>u.u),...USERS.map(u=>u.u),...(r.owner?[r.owner]:[])])];
 const who=r.owner||(adm?'':ME().u);
-$('#mo').innerHTML=`<div class="mo"><div class="mb"><h3>${id?'Edit':'Add'} engineer report</h3><div class="f">
+const custs=[...new Set((S.customers||[]).map(c=>c.name).filter(Boolean))];
+$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:720px"><h3>${id?'Edit':'Add'} engineer report${id?'':'s'}</h3>
+<datalist id="er_cl">${custs.map(n=>`<option value="${e(n)}">`).join('')}</datalist>
+<div class="f" style="margin-bottom:14px">
 <div><label>Engineer name</label>${adm?`<select id="er_owner">${users.map(u=>`<option ${u===who?'selected':''}>${e(u)}</option>`).join('')}</select>`:`<input id="er_owner" value="${e(ME().u)}" disabled>`}</div>
-<div><label>Customer company name</label><input id="er_company" value="${e(r.company||'')}"></div>
-<div><label>Area</label><select id="er_area">${AREAS.map(a=>`<option ${a===(r.area||'Not set')?'selected':''}>${e(a)}</option>`).join('')}</select></div>
-<div><label>Phone number</label><input id="er_phone" type="tel" inputmode="tel" value="${e(r.phone||'')}"></div>
-<div><label>Product name</label><input id="er_product" value="${e(r.product||'')}"></div>
-<div><label>Product status</label><select id="er_status">${ERST.map(s=>`<option ${s===(r.status||'New Enquiry')?'selected':''}>${s}</option>`).join('')}</select></div>
 <div><label>Visit date</label><input id="er_visit" type="date" value="${e(r.visit||today())}"></div>
-<div class="w"><label>Remarks</label><textarea id="er_remarks" rows="3" style="width:100%">${e(r.remarks||'')}</textarea></div>
-</div><p><button onclick="erSave(${id||0})">Save</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
-function erSave(id){const g=k=>($('#er_'+k).value||'').trim();
-const o={company:g('company'),area:g('area'),phone:g('phone'),product:g('product'),status:g('status'),visit:g('visit'),remarks:g('remarks')};
-if(!o.company){toast('Enter the customer company name');return}
-if(!o.product){toast('Enter the product name');return}
-if(!o.visit){toast('Select the visit date');return}
-if(o.phone&&!/^[0-9+\-\s()\/]{6,25}$/.test(o.phone)){toast('Enter a valid phone number');return}
-if(!ERST.includes(o.status))o.status='New Enquiry';
-o.upd=new Date().toISOString();
+</div>
+<div id="er_rows">${erRowHTML(r,0,false)}</div>
+${id?'':'<p><button class="b2" onclick="erAddRow()">+ Add another report</button></p>'}
+<p><button onclick="erSave(${id||0})">${id?'Save':'Save all reports'}</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
+function erSave(id){const visit=($('#er_visit').value||'').trim();
+if(!visit){toast('Select the visit date');return}
+const rows=[...document.querySelectorAll('#er_rows .erow')].map(el=>{const g=k=>(el.querySelector('.er_'+k).value||'').trim();
+return{company:g('company'),area:g('area'),product:g('product'),status:ERST.includes(g('status'))?g('status'):'New Enquiry',visit,remarks:g('remarks')}});
+for(let i=0;i<rows.length;i++){if(!rows[i].company){toast('Row '+(i+1)+': enter the customer company name');return}
+if(!rows[i].product){toast('Row '+(i+1)+': enter the product name');return}}
+const now=new Date().toISOString();
 if(id){const r=erAll().find(x=>x.id==id);if(!erOwn(r)){toast('You can only edit your own reports');return}
-Object.assign(r,o);if(!ME().eng){const w=g('owner');if(w)r.owner=w}}
-else{o.owner=ME().eng?ME().u:(g('owner')||ME().u);if(!o.owner){toast('Sign in again');return}
-o.id=S.seq.er=(S.seq.er||0)+1;o.by=ME().u;erAll().push(o)}
-sv();$('#mo').innerHTML='';toast(id?'Report updated':'Report added');ereports()}
+const o=rows[0];o.upd=now;delete r.phone;Object.assign(r,o);if(!ME().eng){const w=($('#er_owner').value||'').trim();if(w)r.owner=w}}
+else{const owner=ME().eng?ME().u:(($('#er_owner').value||'').trim()||ME().u);if(!owner){toast('Sign in again');return}
+rows.forEach(o=>{o.upd=now;o.owner=owner;o.id=S.seq.er=(S.seq.er||0)+1;o.by=ME().u;erAll().push(o)})}
+sv();$('#mo').innerHTML='';toast(id?'Report updated':rows.length+' report(s) added');ereports()}
 function erDel(id){const r=erAll().find(x=>x.id==id);if(!erOwn(r)){toast('You can only delete your own reports');return}
 ask('Delete the report for <b>'+e(r.company)+'</b> ('+fd(r.visit)+')? This cannot be undone.',()=>{if(!erOwn(r))return;S.ereports=erAll().filter(x=>x.id!=id);sv();toast('Report deleted');ereports()})}
 function erBulk(){const ids=[...ERSEL].filter(i=>erOwn(erAll().find(x=>x.id==i)));if(!ids.length)return;
 ask('Remove <b>'+ids.length+'</b> selected report(s)? This cannot be undone.',()=>{const ok=new Set(ids.filter(i=>erOwn(erAll().find(x=>x.id==i))));S.ereports=erAll().filter(x=>!ok.has(x.id));sv();toast(ok.size+' report(s) removed');ereports()})}
-DATA.ereports=()=>['Engineers Report',['Engineer','Customer company','Area','Phone','Product','Status','Visit date','Remarks'],erFiltered().map(r=>[r.owner,r.company,arx(r.area),r.phone||'',r.product,r.status,fd(r.visit),r.remarks||''])];
+DATA.ereports=()=>['Engineers Report',['Engineer','Customer company','Area','Product','Status','Visit date','Remarks'],erFiltered().map(r=>[r.owner,r.company,arx(r.area),r.product,r.status,fd(r.visit),r.remarks||''])];
 function erExport(kind){if(ME().eng){toast('Only admins can export reports');return}if(!erFiltered().length){toast('No reports to export');return}ex(kind,'ereports')}
 V.ereports=ereports;
 (()=>{const q=document.querySelector('#nav a[data-k=quotes]');if(q&&!document.querySelector('#nav a[data-k=ereports]'))q.insertAdjacentHTML('afterend','<a data-k="ereports" onclick="go(\'ereports\')"> Engineers Report</a>')})();
@@ -789,7 +817,7 @@ function cwb(){const wb=XLSX.utils.book_new(),add=(n,h,r)=>XLSX.utils.book_appen
  add('Leads',LF.map(x=>x[1]),S.leads.map(r=>LF.map(x=>f(r[x[0]],x[2]))));
  add('Customers',CF.map(x=>x[1]),S.customers.map(r=>CF.map(x=>f(r[x[0]],x[2]))));
  add('Quotations',['Quotation No','Date','Customer','Engineer','Products','Total','Status'],S.quotes.map(q=>[q.no,fd(q.date),cust(q.cid).name,q.owner||'Unassigned',q.items.map(i=>i.desc+' x '+i.qty).join('; '),calc(q.items,intra(cust(q.cid))).grand,q.status]));
- add('Engineers Report',['Engineer','Customer company','Area','Phone','Product','Status','Visit date','Remarks'],(S.ereports||[]).map(r=>[r.owner,r.company,typeof arx==='function'?arx(r.area):(r.area||''),r.phone||'',r.product,r.status,fd(r.visit),r.remarks||'']));
+ add('Engineers Report',['Engineer','Customer company','Area','Product','Status','Visit date','Remarks'],(S.ereports||[]).map(r=>[r.owner,r.company,typeof arx==='function'?arx(r.area):(r.area||''),r.product,r.status,fd(r.visit),r.remarks||'']));
  const iv=DATA.invoices();add('Invoices',iv[1],iv[2]);
  add('Overall Report',['Item','Value'],cmetrics());return wb}
 const GS_URL='https://script.google.com/macros/s/AKfycbzhbZ1M8yarRsm0a6dgRsTPpawjcyLHe2ePapds6asdN1Yl8ovnS0D637j127Ty_1yC/exec',GS_KEY='CHANGE-ME'; /* paste your Google Apps Script web-app URL in GS_URL, and the same secret in GS_KEY */
