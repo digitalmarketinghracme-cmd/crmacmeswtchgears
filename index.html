@@ -795,7 +795,7 @@ async function cloudFlush(){
    ch.forEach(k=>{cmark(k);CVER[k]=now});clocal();
    cbadge('☁ Saved '+new Date().toLocaleTimeString());
    if(merged)crender();
-   try{await cloudExcel()}catch(x){cbadge('⚠ Data saved, Excel upload failed: '+x.message,1)}
+   if(cadm()){try{await cloudExcel()}catch(x){cbadge('⚠ Data saved, Excel upload failed: '+x.message,1)}}
   }
  }catch(x){cbadge('⚠ Cloud save failed: '+x.message,1)}
  CBUSY=false}
