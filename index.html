@@ -1407,4 +1407,30 @@ function cuRows(){document.querySelectorAll('#m button[onclick^="edit(\'customer
 const m=document.createElement('button'),w=document.createElement('button');m.textContent='📧 Mail';m.onclick=()=>cuMail(id);w.textContent='WhatsApp';w.style.background='#1f8f4e';w.onclick=()=>cuWa(id);b.before(m,' ',w,' ')})}
 new MutationObserver(cuRows).observe($('#m'),{childList:true,subtree:true});
 </script>
+<script>
+/* ===== AUTO-FILL MAIL ID EVERYWHERE ===== */
+const okM=s=>/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(s||'').trim());
+const nzM=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const l10=p=>String(p||'').replace(/\D/g,'').slice(-10);
+/* find the best known mail id for a name / phone from customers AND leads */
+function findMail(name,phone,self){
+ const n=nzM(name),p=l10(phone);
+ const hit=x=>x!==self&&okM(x.email)&&((n&&(nzM(x.name||x.company)===n))||(p.length===10&&l10(x.mobile||x.phone)===p));
+ const a=(S.customers||[]).find(hit)||(S.leads||[]).find(hit);
+ return a?a.email.trim():'';
+}
+function custMail(c){return !c?'':okM(c.email)?c.email.trim():findMail(c.name,c.mobile,c)}
+/* put the mail id into the box if empty, and remember it on the record when Send is clicked */
+function mailFill(inputId,btnId,guess,rec){
+ const el=document.getElementById(inputId);if(!el)return;
+ if(!okM(el.value)&&guess)el.value=guess;
+ const b=document.getElementById(btnId);
+ if(b&&rec)b.addEventListener('click',()=>{const v=el.value.trim();if(okM(v)&&rec.email!==v){rec.email=v;try{sv()}catch(x){}}},true);
+}
+{const f=qmail;qmail=function(id){f.apply(this,arguments);const q=S.quotes.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);mailFill('qm_to','qm_go',custMail(c),c)}}
+{const f=pfMail;pfMail=function(id){f.apply(this,arguments);const q=S.proformas.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);mailFill('pm_to','pm_go',custMail(c),c)}}
+{const f=cuMail;cuMail=function(id){f.apply(this,arguments);const c=S.customers.find(x=>x.id==id);if(!c)return;mailFill('cm_to','cm_go',custMail(c),c)}}
+{const f=lmail;lmail=function(id){f.apply(this,arguments);const l=S.leads.find(x=>x.id==id);if(!l)return;mailFill('lm_to','lm_go',findMail(l.company,l.phone,l),l)}}
+{const f=inMail;inMail=function(id){const l=S.leads.find(x=>x.id==id);if(l&&!okM(l.email)){const m=findMail(l.company,l.phone,l);if(m){l.email=m;try{sv()}catch(x){}}}f.apply(this,arguments)}}
+</script>
 </body></html>
