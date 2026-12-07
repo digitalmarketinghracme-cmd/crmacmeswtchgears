@@ -216,7 +216,7 @@ function askYes(){const f=window._askCb;window._askCb=null;$('#mo').innerHTML=''
 function toast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b2433;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;max-width:90vw';document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
 const seed=()=>({seq:{q:0,i:0,c:0,p:0,l:0},customers:[],products:[],leads:[],quotes:[],invoices:[]});
 let S;try{S=JSON.parse(localStorage.getItem('acme'))}catch(e){}if(!S)S=seed();
-const sv=()=>{try{localStorage.setItem('acme',JSON.stringify(S))}catch(e){}try{if(typeof cloudPush==='function')cloudPush()}catch(e){}try{if(typeof urTrack==='function')urTrack()}catch(e){}};
+const sv=()=>{try{if(typeof ntStamp==='function')ntStamp()}catch(e){}try{localStorage.setItem('acme',JSON.stringify(S))}catch(e){}try{if(typeof cloudPush==='function')cloudPush()}catch(e){}try{if(typeof urTrack==='function')urTrack()}catch(e){}};
 const inr=n=>'₹'+(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fd=d=>d?d.split('-').reverse().join('-'):'';const today=()=>new Date().toISOString().slice(0,10);
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -450,9 +450,10 @@ y+=PH+3}
 const np=d.getNumberOfPages();for(let p=1;p<=np;p++)foot(p,np);d.setPage(np);
 
 const fn=((c.name||'').replace(/[^A-Za-z0-9]+/g,'_')+'-'+no.replace(/[^A-Za-z0-9]+/g,'-')+'.pdf').replace(/^-/,'');
+if(window.PDFCAP){window.PDFCAP(d.output('datauristring'),fn);return}
 try{const D=await claude.use('downloads');if(!D)throw 0;await D.save({filename:fn,data:d.output('blob')})}catch(x){if(!x||x.code!=='declined')toast('PDF could not be saved from this view.')}}
 let Q;
-function quotes(){$('#m').innerHTML=`<h2>Quotations</h2><div class="bar"><button onclick="qnew()">+ New quotation</button><button class="b2" onclick="edit('customers')">+ New customer</button><button class="b2" onclick="ex('xlsx','quotes')">Excel</button><button class="b2" onclick="ex('pdf','quotes')">PDF</button></div><div class="c tw"><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th>${ME().eng?'':'<th>Engineer</th>'}<th>Products</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>${VIS('quotes').map(q=>`<tr><td>${e(q.no)}</td><td>${fd(q.date)}</td><td>${e(cust(q.cid).name)}${areaTag(cust(q.cid).area)?'<div class="k">'+areaTag(cust(q.cid).area)+'</div>':''}</td>${ME().eng?'':`<td>${e(q.owner||'Unassigned')}</td>`}<td style="white-space:normal;min-width:240px;max-width:360px">${q.items.map(i=>e(i.desc)+' <span class="k">× '+i.qty+'</span>').join('<br>')}</td><td class="r">${inr(calc(q.items,intra(cust(q.cid))).grand)}</td><td>${tag(q.status)}${q.lead?' <span class="tag Follow-up">★ Important</span>':''}</td><td class="r"><button class="b2" onclick="qedit(${q.id})">Edit</button> <button class="b2" onclick="qdup(${q.id})">Duplicate</button> ${CD()?`<button class="bd" onclick="qdel(${q.id})">Delete</button>`:''} ${!ME().eng?`<button class="b2" onclick="qimp(${q.id})">${q.lead?'★ Tracked':'★ Mark important'}</button> `:''}<button class="b2" onclick="q2pf(${q.id})">→ Proforma</button> <button class="b2" onclick="prQ(${q.id})">PDF / Print</button></td></tr>`).join('')||'<tr><td>No quotations yet</td></tr>'}</tbody></table></div>`}
+function quotes(){$('#m').innerHTML=`<h2>Quotations</h2><div class="bar"><button onclick="qnew()">+ New quotation</button><button class="b2" onclick="edit('customers')">+ New customer</button><button class="b2" onclick="ex('xlsx','quotes')">Excel</button><button class="b2" onclick="ex('pdf','quotes')">PDF</button></div><div class="c tw"><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th>${ME().eng?'':'<th>Engineer</th>'}<th>Products</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>${VIS('quotes').map(q=>`<tr><td>${e(q.no)}</td><td>${fd(q.date)}</td><td>${e(cust(q.cid).name)}${areaTag(cust(q.cid).area)?'<div class="k">'+areaTag(cust(q.cid).area)+'</div>':''}</td>${ME().eng?'':`<td>${e(q.owner||'Unassigned')}</td>`}<td style="white-space:normal;min-width:240px;max-width:360px">${q.items.map(i=>e(i.desc)+' <span class="k">× '+i.qty+'</span>').join('<br>')}</td><td class="r">${inr(calc(q.items,intra(cust(q.cid))).grand)}</td><td>${tag(q.status)}${q.lead?' <span class="tag Follow-up">★ Important</span>':''}</td><td class="r"><button class="b2" onclick="qedit(${q.id})">Edit</button> <button class="b2" onclick="qdup(${q.id})">Duplicate</button> ${CD()?`<button class="bd" onclick="qdel(${q.id})">Delete</button>`:''} ${!ME().eng?`<button class="b2" onclick="qimp(${q.id})">${q.lead?'★ Tracked':'★ Mark important'}</button> `:''}<button class="b2" onclick="q2pf(${q.id})">→ Proforma</button> <button onclick="qmail(${q.id})">📧 Mail</button> <button class="b2" onclick="prQ(${q.id})">PDF / Print</button></td></tr>`).join('')||'<tr><td>No quotations yet</td></tr>'}</tbody></table></div>`}
 const qnew=()=>{QK='quotes';if(!S.customers.length){toast('Add a customer first');edit('customers');return}Q={id:0,cid:S.customers[0]?.id,date:today(),valid:15,terms:'50% advance, balance on delivery',deliv:'Ex Godown Chennai',ref:'',remarks:'',status:'Draft',pf:'AT Actual',dist:DIST,desc:'PRICE VALID FOR 5 DAYS',disp:'',dest:'',oref:'',dtime:'AGAINST ORDER : 4-5 DAYS',items:[]};qform()};
 const qedit=id=>{QK='quotes';Q=JSON.parse(JSON.stringify(S.quotes.find(q=>q.id==id)));qform()};
 const qdel=id=>{const q=S.quotes.find(x=>x.id==id);ask(q.inv?'This quotation was converted to invoice '+e(q.inv)+'. The invoice will stay. Delete quotation '+e(q.no)+'?':'Delete quotation '+e(q.no)+'? This cannot be undone.',()=>{S.quotes=S.quotes.filter(x=>x.id!=id);sv();quotes()})};
@@ -1151,5 +1152,83 @@ sv();refreshUOPT();toast('Name added');go('settings')}
 function engDel(i){if(ME().eng)return;const n=engNames()[i];ask('Remove '+e(n)+' from the engineer names list? Old leads keep this name.',()=>{const c=S.engcfg;c.add=c.add.filter(x=>x!==n);if(!c.hidden.includes(n))c.hidden.push(n);sv();refreshUOPT();toast('Name removed');go('settings')})}
 {const s9=V.settings;V.settings=function(){s9.apply(this,arguments);if(ME().eng)return;
 $('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><h3>Engineer names (admin)</h3><div style="display:flex;gap:8px"><input id="engn" placeholder="Engineer name"><button onclick="engAdd()">+ Add</button></div>'+(engNames().map((n,i)=>'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span>'+e(n)+'</span><button class="bd" onclick="engDel('+i+')">Remove</button></div>').join('')||'<p class="k">No names yet</p>')+'</div>')}}
+</script>
+<script>
+/* ===== AUTO NOTIFICATIONS ===== */
+const NTK={leads:'Lead',ereports:'Report',quotes:'Quotation',proformas:'Proforma',announce:'Announcement'};
+let NTL=[];
+function ntStamp(){if(!CU||!CON)return;Object.keys(NTK).forEach(k=>{const base=CBASEM[k];if(!base)return;(S[k]||[]).forEach(r=>{const b=base.get(r.id);
+if(b===undefined)r.by=CU.u;else{const o=JSON.parse(b);if(o&&o.owner!==r.owner)r.ab=CU.u}})})}
+const ntKey=()=>'acme_nt_'+CU.id;
+function ntCheck(){const bell=$('#ntb');if(!CU){NTL=[];if(bell)bell.remove();const p=$('#ntp');if(p)p.remove();return}
+if(!CON)return;let d=null;try{d=JSON.parse(localStorage.getItem(ntKey()))}catch(x){}
+const first=!d;d=d||{seen:{},list:[]};const fresh=[];
+Object.entries(NTK).forEach(([k,label])=>(S[k]||[]).forEach(r=>{const id=k+':'+r.id+':'+(r.owner||'')+':'+(r.no||r.company||'');if(d.seen[id])return;d.seen[id]=1;
+const from=r.ab||r.by;if(first||!from||from===CU.u)return;if(ME().eng&&(k==='announce'?!(r.to||[]).includes(CU.u):r.owner!==CU.u))return;
+const name=r.msg||r.company||r.no||(typeof cust==='function'&&cust(r.cid).name)||'';
+fresh.push({k,t:from+' – '+label+': '+name+(r.owner?' ('+r.owner+')':''),at:Date.now(),read:0})}));
+d.list=[...fresh.reverse(),...d.list].slice(0,50);NTL=d.list;
+try{localStorage.setItem(ntKey(),JSON.stringify(d))}catch(x){}
+if(fresh.length){const m=fresh.length===1?fresh[0].t:fresh.length+' new notifications';toast('🔔 '+m);
+try{if(window.Notification&&Notification.permission==='granted')new Notification('ACME CRM',{body:m})}catch(x){}}
+ntBell()}
+function ntBell(){let b=$('#ntb');if(!b){b=document.createElement('button');b.id='ntb';b.onclick=ntOpen;b.style.cssText='position:fixed;right:12px;bottom:44px;z-index:60;border-radius:24px;padding:10px 14px';document.body.appendChild(b)}
+const n=NTL.filter(x=>!x.read).length;b.textContent='🔔'+(n?' '+n:'')}
+function ntOpen(){let p=$('#ntp');if(p){p.remove();return}try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(x){}
+p=document.createElement('div');p.id='ntp';p.className='c';p.style.cssText='position:fixed;right:12px;bottom:96px;z-index:60;width:min(340px,92vw);max-height:60vh;overflow:auto;box-shadow:0 8px 30px #0005';
+p.innerHTML='<b>Notifications</b>'+(NTL.map((x,i)=>'<div onclick="ntGo('+i+')" style="cursor:pointer;padding:8px 0;border-bottom:1px solid #8884;font-weight:'+(x.read?400:700)+'">'+e(x.t)+'<div class="k">'+new Date(x.at).toLocaleString('en-IN')+'</div></div>').join('')||'<p class="k">No notifications</p>');
+document.body.appendChild(p);const d={...JSON.parse(localStorage.getItem(ntKey())||'{"seen":{}}')};d.list=NTL.map(x=>({...x,read:1}));try{localStorage.setItem(ntKey(),JSON.stringify(d))}catch(x){}NTL=d.list;ntBell()}
+function ntGo(i){const k=NTL[i].k;$('#ntp').remove();if(k==='ereports'){if(V.ereports)go('ereports');else ereports()}else go(k)}
+setInterval(()=>{try{ntCheck()}catch(x){console.error(x)}},5000);
+setInterval(()=>{if(CU)cloudPull()},20000);
+</script>
+<script>
+/* ===== QUOTATION MAIL ===== */
+const QMT=`Dear Sir/Madam,
+
+Please find attached our quotation for your requirement.
+
+Kindly review and share your feedback.
+
+Looking forward to your valuable order.
+
+Best Regards,
+ASHISH JAIN / PIYUSH JAIN
+ACME SWITCHGEARS
+107, Angappa Naicken Street,
+Chennai-600001
+https://acmeswitchgears.in/
+acmekinco@gmail.com
+For Quotations / Query WhatsApp +91 81110 09954`;
+const qmUrl=()=>(localStorage.getItem('acme_mailurl')||'').trim();
+function qmail(id){if(ME().eng)return;const q=S.quotes.find(x=>x.id==id),c=cust(q.cid);
+$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>Mail quotation ${e(q.no)}</h3><label>Customer mail id</label><input id="qm_to" type="email" value="${e(c.email||'')}"><label>Subject</label><input id="qm_s" value="${e('Quotation '+q.no+' - ACME Switchgears')}"><label>Message</label><textarea id="qm_b" rows="12">${e(QMT)}</textarea><p><button id="qm_go" onclick="qmSend(${id})">Send with PDF</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
+async function qmSend(id){const to=$('#qm_to').value.trim(),subject=$('#qm_s').value,body=$('#qm_b').value,btn=$('#qm_go');
+if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){toast('Enter a valid mail id');return}
+if(!qmUrl()){toast('Add the mail script URL in Settings first');return}
+btn.disabled=true;btn.textContent='Sending…';
+try{let pdf=null,name='';window.PDFCAP=(u,f)=>{pdf=u.split(',')[1];name=f};
+try{await prQ(id)}finally{window.PDFCAP=null}
+if(!pdf)throw new Error('PDF was not created');
+const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:await sbToken(),to,subject,body,name,pdf})});
+const t=(await r.text()).trim();if(t!=='ok')throw new Error(t.slice(0,120));
+$('#mo').innerHTML='';toast('Mail sent to '+to)}
+catch(x){btn.disabled=false;btn.textContent='Send with PDF';toast('Not confirmed: '+x.message+'. Check Gmail Sent before retrying.')}}
+{const s0=V.settings;V.settings=function(){s0.apply(this,arguments);if(ME().eng)return;
+$('#m').insertAdjacentHTML('beforeend',`<div class="c" style="margin-top:14px"><h3>Quotation mail</h3><input id="qm_u" placeholder="Apps Script web app URL" value="${e(qmUrl())}"><p><button onclick="localStorage.setItem('acme_mailurl',$('#qm_u').value.trim());toast('Saved')">Save</button></p></div>`)}}
+</script>
+<script>
+/* ===== ANNOUNCEMENTS ===== */
+function announce(){const adm=!ME().eng,a=(S.announce||[]).filter(r=>adm||(r.to||[]).includes(ME().u)).sort((x,y)=>y.id-x.id);
+$('#m').innerHTML='<h2>Announcements</h2>'+(adm?`<div class="c"><textarea id="an_m" rows="3" placeholder="Type the announcement"></textarea><p><label><input type="checkbox" onchange="document.querySelectorAll('.an_t').forEach(c=>c.checked=this.checked)"> <b>All engineers</b></label></p><p>${engNames().map(n=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="an_t" value="${e(n)}"> ${e(n)}</label>`).join('')||'No engineers yet'}</p><button onclick="anSend()">Send</button></div>`:'')+
+(a.map(r=>`<div class="c" style="margin-top:10px"><div style="white-space:pre-wrap">${e(r.msg)}</div><div class="k">${e(r.by||'')} · ${new Date(r.id).toLocaleString('en-IN')}${adm?' · To: '+e((r.to||[]).join(', ')):''}</div>${adm?`<button class="bd" onclick="anDel(${r.id})">Delete</button>`:''}</div>`).join('')||'<p class="k">No announcements yet</p>')}
+function anSend(){if(ME().eng)return;const msg=$('#an_m').value.trim(),to=[...document.querySelectorAll('.an_t:checked')].map(c=>c.value);
+if(!msg){toast('Type the announcement');return}if(!to.length){toast('Select at least one engineer');return}
+(S.announce=S.announce||[]).push({id:Date.now(),msg,to,by:ME().u});sv();toast('Announcement saved');announce()}
+function anDel(id){if(ME().eng)return;ask('Delete this announcement?',()=>{S.announce=S.announce.filter(r=>r.id!==id);sv();announce()})}
+V.announce=announce;
+$('#nav').insertAdjacentHTML('beforeend',`<a data-k="announce" onclick="go('announce')">📢 Announcements</a>`);
+{const x1=ext;ext=function(){x1();S.announce=S.announce||[]}}
+ext();
 </script>
 </body></html>
