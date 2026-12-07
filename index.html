@@ -216,7 +216,7 @@ function askYes(){const f=window._askCb;window._askCb=null;$('#mo').innerHTML=''
 function toast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b2433;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;max-width:90vw';document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
 const seed=()=>({seq:{q:0,i:0,c:0,p:0,l:0},customers:[],products:[],leads:[],quotes:[],invoices:[]});
 let S;try{S=JSON.parse(localStorage.getItem('acme'))}catch(e){}if(!S)S=seed();
-const sv=()=>{try{localStorage.setItem('acme',JSON.stringify(S))}catch(e){}try{if(typeof cloudPush==='function')cloudPush()}catch(e){}};
+const sv=()=>{try{localStorage.setItem('acme',JSON.stringify(S))}catch(e){}try{if(typeof cloudPush==='function')cloudPush()}catch(e){}try{if(typeof urTrack==='function')urTrack()}catch(e){}};
 const inr=n=>'₹'+(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fd=d=>d?d.split('-').reverse().join('-'):'';const today=()=>new Date().toISOString().slice(0,10);
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -811,7 +811,7 @@ function cmerge(k,cv){const lv=S[k];
  else if(k==='seq'&&cv&&typeof cv==='object'){const o={...cv};Object.keys(lv||{}).forEach(x=>{o[x]=Math.max(+o[x]||0,+lv[x]||0)});S[k]=o}
  else S[k]=cv}
 function crender(){if(typeof go!=='function'||typeof cur==='undefined')return;if($('#mo')&&$('#mo').innerHTML.trim())return;if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;go(cur)}
-const clocal=()=>{try{localStorage.setItem('acme',JSON.stringify(S))}catch(x){}};
+const clocal=()=>{try{localStorage.setItem('acme',JSON.stringify(S))}catch(x){}try{urRebase()}catch(x){}};
 async function cloudLoad(){
  const rows=await sbRest('crm_data?select=key,value,updated_at&key=neq.overall_report');
  if(!rows.length&&!cadm()){CON=false;cbadge('⚠ Cloud is empty – ask the admin to open the CRM once',1);return}
@@ -1054,18 +1054,45 @@ h.textContent=note+' · ✓ '+(t.sts||'')+' · '+(t.tradeNam||t.lgnm||'')}catch(
 {const _e=edit;edit=function(key,id){_e(key,id);if(key!=='customers')return;const g=$('#f_gstin');if(!g)return;g.addEventListener('input',()=>{if(g.value.length===15)setTimeout(()=>{const h=g.nextElementSibling;if(h)gstFetch(g.value,h)},50)})}}
 {const s=V.settings;V.settings=function(){s();if(ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><h3>GST lookup (Appyflow)</h3><p class="k">Paste the key_secret from your appyflow.in dashboard. Then GSTIN in the customer form auto-fills name, address, state and area.</p><input id="apk" placeholder="key_secret" value="'+e(S.appyKey||'')+'"><p><button onclick="S.appyKey=$(\'#apk\').value.trim();_gl=\'\';sv();toast(\'GST key saved\')">Save key</button></p></div>')}}
 
-/* ===== v6: Undo / Redo for leads, customers, products (admin) ===== */
-const UR={u:[],r:[]},URK=['leads','customers','c','products'];
-const urSnap=()=>JSON.stringify({leads:S.leads,customers:S.customers,products:S.products,seq:URK.reduce((a,k)=>(a[k]=S.seq[k],a),{})});
-function snap(l){if(ME().eng)return;const x=urSnap();if(UR.u.length&&UR.u[UR.u.length-1].d===x)return;UR.u.push({d:x,l:l||''});if(UR.u.length>20)UR.u.shift();UR.r=[];urUI()}
-function urApply(x){const o=JSON.parse(x);S.leads=o.leads;S.customers=o.customers;S.products=o.products;Object.keys(o.seq).forEach(k=>{if(o.seq[k]!=null)S.seq[k]=o.seq[k]});sv();go(cur)}
-function urStep(from,to,msg){const now=urSnap();while(from.length){const t=from.pop();if(t.d!==now){to.push({d:now,l:t.l});urApply(t.d);toast(msg+(t.l?': '+t.l:''));urUI();return}}toast('Nothing to '+msg.toLowerCase());urUI()}
+/* ===== v7: Undo / Redo for EVERY change (all sections; office users, not engineers) ===== */
+const UR={u:[],r:[],base:null,who:''},URSKIP=new Set(['appyKey']);
+const URN={leads:'Leads',customers:'Customers',products:'Products',quotes:'Quotations',invoices:'Invoices',proformas:'Proformas',ereports:'Engineer reports',purchases:'Purchases',suppliers:'Suppliers',employees:'Employees',expenses:'Expenses',moves:'Stock moves',navcfg:'Sections',lists:'Dropdown lists',tpl:'PDF template'};
+const urSig=()=>{const o={};Object.keys(S).forEach(k=>{if(!URSKIP.has(k)&&S[k]!==undefined)o[k]=JSON.stringify(S[k])});return o};
+const urLabel=d=>{const n=Object.keys(d).filter(k=>k!=='seq').map(k=>URN[k]||k);return n.length?n.join(', '):'numbering'};
+/* absorb changes that did NOT come from the user (cloud sync, login): they are never undone, and older undo steps for those keys are dropped so other people's work is never overwritten */
+function urRebase(){if(ME().eng){UR.base=null;return}UR.who=ME().u;const n=urSig(),b=UR.base;
+if(b){const bad=new Set();new Set([...Object.keys(n),...Object.keys(b)]).forEach(k=>{if(n[k]!==b[k])bad.add(k)});
+if(bad.size)[UR.u,UR.r].forEach(st=>{for(let i=st.length-1;i>=0;i--){bad.forEach(k=>delete st[i].d[k]);if(!Object.keys(st[i].d).length)st.splice(i,1)}})}
+UR.base=n}
+/* called from sv() after every save: records what changed since the last known state */
+function urTrack(){if(ME().eng){UR.base=null;return}
+if(UR.who!==ME().u){UR.who=ME().u;UR.u=[];UR.r=[];UR.base=null}
+if(!UR.base){urRebase();return}
+const n=urSig(),b=UR.base,d={};new Set([...Object.keys(n),...Object.keys(b)]).forEach(k=>{if(n[k]!==b[k])d[k]=b[k]===undefined?null:b[k]});
+UR.base=n;if(!Object.keys(d).length)return;
+const now=Date.now(),top=UR.u[UR.u.length-1];
+if(top&&top.t&&now-top.t<800){Object.keys(d).forEach(k=>{if(!(k in top.d))top.d[k]=d[k]});top.t=now;top.l=urLabel(top.d)}
+else UR.u.push({d,t:now,l:urLabel(d)});
+UR.r=[];const sz=x=>Object.values(x.d).reduce((a,s)=>a+(s?s.length:0),0);
+while(UR.u.length>50||(UR.u.length>1&&UR.u.reduce((a,x)=>a+sz(x),0)>3e7))UR.u.shift();
+urUI()}
+function urStep(from,to,msg){if(ME().eng)return;const en=from.pop();
+if(!en){toast('Nothing to '+(msg==='Undone'?'undo':'redo'));urUI();return}
+const pv={};Object.keys(en.d).forEach(k=>{pv[k]=S[k]===undefined?null:JSON.stringify(S[k])});
+Object.keys(en.d).forEach(k=>{const v=en.d[k];if(v===null)delete S[k];else S[k]=JSON.parse(v)});
+to.push({d:pv,t:0,l:en.l});
+try{ext()}catch(x){}
+UR.base=urSig();sv();
+const tp=UR.u[UR.u.length-1];if(tp)tp.t=0;
+$('#mo').innerHTML='';try{go(cur)}catch(x){}
+toast(msg+': '+en.l);urUI()}
 const undo=()=>urStep(UR.u,UR.r,'Undone'),redo=()=>urStep(UR.r,UR.u,'Redone');
-function urUI(){let b=$('#urb');if(ME().eng){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='urb';b.style.cssText='position:fixed;right:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;gap:6px';document.body.appendChild(b)}
-const k=UR.u.length+'/'+UR.r.length;if(b.dataset.k===k)return;b.dataset.k=k;b.innerHTML='<button class="b2" onclick="undo()" '+(UR.u.length?'':'disabled')+'>↶ Undo</button><button class="b2" onclick="redo()" '+(UR.r.length?'':'disabled')+'>↷ Redo</button>'}
-{const a=ask;ask=function(m,cb){a(m,()=>{snap('confirmed action');cb()})}}
-{const s0=sav;sav=function(k,i){if(URK.includes(k))snap('save '+k);return s0(k,i)}}
-{const f=autoFix;autoFix=function(k){snap('auto-fix '+k);f(k)}}
+function urUI(){let b=$('#urb');if(ME().eng){if(b)b.remove();return}if(!UR.base)urRebase();
+if(!b){b=document.createElement('div');b.id='urb';b.style.cssText='position:fixed;right:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;gap:6px';document.body.appendChild(b)}
+const tu=UR.u[UR.u.length-1],tr=UR.r[UR.r.length-1],k=UR.u.length+'/'+UR.r.length+'/'+(tu?tu.l:'')+'/'+(tr?tr.l:'');if(b.dataset.k===k)return;b.dataset.k=k;
+b.innerHTML='<button class="b2" onclick="undo()" title="'+e(tu?'Undo: '+tu.l:'Nothing to undo')+' (Ctrl+Z)" '+(UR.u.length?'':'disabled')+'>↶ Undo</button><button class="b2" onclick="redo()" title="'+e(tr?'Redo: '+tr.l:'Nothing to redo')+' (Ctrl+Y)" '+(UR.r.length?'':'disabled')+'>↷ Redo</button>'}
+{const g=go;go=function(k){if(!UR.base&&!ME().eng)urRebase();return g(k)}}
+document.addEventListener('keydown',ev=>{if(!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;const t=ev.target,tn=(t&&t.tagName)||'';if(/INPUT|TEXTAREA|SELECT/.test(tn)||(t&&t.isContentEditable))return;const k=(ev.key||'').toLowerCase();if(k==='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if(k==='y'||(k==='z'&&ev.shiftKey)){ev.preventDefault();redo()}});
 setInterval(urUI,1500);
 
 boot();
