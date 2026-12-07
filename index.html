@@ -244,7 +244,7 @@ const impTag=v=>v=='Yes'?'<span class="tag Follow-up">★ Important</span>':'';
 const areaTag=v=>(!v||v==='Not set')?'':e(v);
 const arx=a=>a&&a!=='Not set'?a:'';
 const UOPT=['Unassigned'];
-const LF=[['company','Company'],['contact','Contact person'],['phone','Phone'],['req','Product requirement','w'],['src','Source',['Website','Phone','WhatsApp','Email','Walk-in','Quotation']],['status','Status',['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost']],['follow','Follow-up date','date'],['area','Area',AREAS],['owner','Assigned to',UOPT],['imp','Important lead',['No','Yes']]];
+const LF=[['company','Company'],['contact','Contact person'],['phone','Phone'],['req','Product requirement','w'],['src','Source',['Website','Phone','WhatsApp','Email','Walk-in','Quotation']],['status','Status',['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost']],['follow','Follow-up date','date'],['area','Area',AREAS],['owner','Engineer name',UOPT],['imp','Important lead',['No','Yes']]];
 const INSTATES=['Tamil Nadu','Andaman and Nicobar Islands','Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jammu and Kashmir','Jharkhand','Karnataka','Kerala','Ladakh','Lakshadweep','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Puducherry','Punjab','Rajasthan','Sikkim','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Other'];
 const CF=[['name','Customer / company'],['contact','Contact person'],['mobile','Mobile'],['email','Email'],['gstin','GSTIN'],['state','State',INSTATES],['area','Area',AREAS],['address','Billing address','w'],['credit','Credit limit','number']];
 const PF=[['code','Product code'],['name','Product name'],['brand','Brand',['Kinco']],['cat','Category',['VFD / Drives','HMI & Touch Screens','HMI with PLC','PLC & I/O Modules','Servo Drives','Servo Motors','Stepper Drives & Motors','Remote I/O','Cables & Accessories','Other Kinco Products']],['hsn','HSN'],['gst','GST %','number'],['buy','Purchase price','number'],['sell','Selling price','number'],['stock','Stock','number'],['min','Min stock','number'],['unit','Unit']];
@@ -589,7 +589,8 @@ if(applyNoHSN())sv();
 
 /* ===== LOGIN & ROLES (Supabase Auth) ===== */
 const SB_URL='https://nbkyfjfgpzwnabfeorkx.supabase.co',SB_KEY='sb_publishable_ilyGQd50WNvT4OgFaqlqwA_VPYjq1gm';
-const refreshUOPT=()=>{const en=USERS.filter(u=>u.r==='Engineer').map(u=>u.u);let i=1;while(en.length<4&&i<9){const n='Engineer '+i++;if(!en.includes(n))en.push(n)}UOPT.splice(0,UOPT.length,'Unassigned',...en)};
+const engNames=()=>{const c=S.engcfg||{},hid=c.hidden||[];return [...new Set([...USERS.filter(u=>u.r==='Engineer').map(u=>u.u),...(c.add||[])])].filter(n=>!hid.includes(n))};
+const refreshUOPT=()=>{UOPT.splice(0,UOPT.length,'Unassigned',...engNames())};
 const isK=p=>/kinco/i.test(p.brand||'');const VIS=k=>k==='products'?S.products.filter(isK):ME().eng&&(k==='leads'||k==='quotes'||k==='proformas')?S[k].filter(x=>x.owner===ME().u):S[k];
 const CE=k=>!ME().eng||k==='leads';
 const CD=()=>!ME().eng;
@@ -760,7 +761,7 @@ function erAddRow(){const box=$('#er_rows');box.insertAdjacentHTML('beforeend',e
 function erDropRow(b){const box=$('#er_rows');if(box.children.length<2){toast('At least one row is needed');return}b.closest('.erow').remove()}
 function erEdit(id){const adm=!ME().eng,r=id?erAll().find(x=>x.id==id):{};
 if(id&&!erOwn(r)){toast('You can only edit your own reports');return}
-const users=[...new Set([...USERS.filter(u=>u.r==='Engineer').map(u=>u.u),...USERS.map(u=>u.u),...(r.owner?[r.owner]:[])])];
+const users=[...new Set([...engNames(),...USERS.filter(u=>u.r!=='Engineer').map(u=>u.u),...(r.owner?[r.owner]:[])])];
 const who=r.owner||(adm?'':ME().u);
 const custs=[...new Set((S.customers||[]).map(c=>c.name).filter(Boolean))];
 $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:720px"><h3>${id?'Edit':'Add'} engineer report${id?'':'s'}</h3>
@@ -1028,7 +1029,7 @@ function fixPhone(s){s=String(s||'').trim();if(/^\d+(\.\d+)?e\+?\d+$/i.test(s))s
 function fixDate(s){s=String(s||'').trim();if(!s)return'';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);if(/^\d{5}$/.test(s))return new Date(Date.UTC(1899,11,30)+ +s*864e5).toISOString().slice(0,10);const m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m)return(m[3].length==2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const d=new Date(s);return isNaN(d)?'':new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 const ALS={web:'Website',site:'Website',call:'Phone',mobile:'Phone',wa:'WhatsApp',whatsap:'WhatsApp',mail:'Email',walkin:'Walk-in',visit:'Walk-in',quote:'Quotation'},ALT={followup:'Follow-up',quotesent:'Quotation Sent',quotation:'Quotation Sent',quoted:'Quotation Sent',won:'Converted',closed:'Converted',lead:'New',open:'New',dead:'Lost',cancelled:'Lost'};
 function kPick(L,s,def,al){const k=kNz(s);if(!k)return def;if(al&&al[k])return al[k];let m=L.find(x=>kNz(x)==k)||L.find(x=>k.length>=3&&kNz(x).startsWith(k));if(m)return m;let b=null,bd=99;L.forEach(x=>{const d=kLev(kNz(x),k);if(d<bd){bd=d;b=x}});return b&&bd<=Math.max(1,Math.floor(k.length*.3))?b:def}
-function fixLead(o){o.company=kCase(o.company);o.contact=kCase(o.contact);o.phone=fixPhone(o.phone);o.req=String(o.req||'').replace(/\s+/g,' ').trim();o.src=kPick(['Website','Phone','WhatsApp','Email','Walk-in','Quotation'],o.src,'Phone',ALS);o.status=kPick(['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost'],o.status,'New',ALT);o.follow=fixDate(o.follow);o.area=String(o.area||'').replace(/\s+/g,' ').trim()||'Not set';if(!USERS.some(u=>u.u===o.owner))o.owner=kPick(UOPT,o.owner,'Unassigned');return o}
+function fixLead(o){o.company=kCase(o.company);o.contact=kCase(o.contact);o.phone=fixPhone(o.phone);o.req=String(o.req||'').replace(/\s+/g,' ').trim();o.src=kPick(['Website','Phone','WhatsApp','Email','Walk-in','Quotation'],o.src,'Phone',ALS);o.status=kPick(['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost'],o.status,'New',ALT);o.follow=fixDate(o.follow);o.area=String(o.area||'').replace(/\s+/g,' ').trim()||'Not set';if(!USERS.some(u=>u.u===o.owner))o.owner=kPick(UOPT,o.owner,o.owner||'Unassigned');return o}
 function fixCust(o){o.name=kCase(o.name);o.contact=kCase(o.contact);o.mobile=fixPhone(o.mobile);o.email=String(o.email||'').trim().toLowerCase().replace(/\s+/g,'').replace(/,com$/,'.com').replace(/@(gmial|gamil|gmai)\./,'@gmail.');o.gstin=String(o.gstin||'').toUpperCase().replace(/\s/g,'');o.state=fixState(o.state);o.area=fixArea(o.area);o.address=String(o.address||'').replace(/\s+/g,' ').trim();return o}
 const isKinco=b=>{const k=kNz(b);return k.length>0&&kLev(k,'kinco')<=2};
 function kCat(n,c){const k=kPick(KCATS,c,'');if(k)return k;n=n||'';return/fd\d|servo ?drive/i.test(n)?'Servo Drives':/iwmc|servo ?mot|smh|sme\d/i.test(n)?'Servo Motors':/\bmk\d|hmi.{0,6}plc|plc.{0,6}hmi/i.test(n)?'HMI with PLC':/hmi|\bg[lt]?\d{3}|\bm\d{4}|touch/i.test(n)?'HMI & Touch Screens':/stepper|\b[23]m\d{3}|\bcs-?m/i.test(n)?'Stepper Drives & Motors':/remote ?i\/?o|\bkn\d/i.test(n)?'Remote I/O':/\bk[3-6]\d\d|\bks\d|plc|expansion/i.test(n)?'PLC & I/O Modules':/vfd|inverter|\bkc\d|\bcv\d|drive/i.test(n)?'VFD / Drives':/cable|connector|accessor/i.test(n)?'Cables & Accessories':'Other Kinco Products'}
@@ -1132,4 +1133,23 @@ const ub=document.getElementById('ub');if(ub&&!ub.querySelector('.av')){const a=
 setT(saved||(sysDark?'dark':'light'),0);ensure();
 if(NV)new MutationObserver(ensure).observe(NV,{childList:true});
 })();
-</script></body></html>
+</script><script>
+/* ===== Engineer names: admin column, add/remove, hidden from engineers ===== */
+{const x0=ext;ext=function(){x0();S.engcfg=S.engcfg||{add:[],hidden:[]};refreshUOPT()}}
+ext();
+/* admin: Engineer name is the first column; engineers: no name column */
+{const l1=list;list=function(key,title,cols,F,fm){if(key==='leads'){cols=cols.filter(c=>c!=='owner');if(!ME().eng)cols.unshift('owner');fm={...fm,owner:v=>'<b>'+e(v||'Unassigned')+'</b>'}}return l1.call(this,key,title,cols,F,fm)}}
+/* lead form: engineers never get the names list; admin keeps a removed name on old leads */
+{const e1=edit;edit=function(key,id){e1.apply(this,arguments);if(key!=='leads')return;const el=$('#f_owner');if(!el)return;
+if(ME().eng){el.innerHTML='';el.add(new Option(ME().u,ME().u));el.parentElement.style.display='none';return}
+const r=S.leads.find(x=>x.id==id);if(r&&r.owner){if(![...el.options].some(o=>o.value===r.owner))el.add(new Option(r.owner,r.owner));el.value=r.owner}}}
+function engAdd(){if(ME().eng)return;const n=$('#engn').value.trim().replace(/\s+/g,' ');if(!n)return;
+if(UOPT.some(x=>x.toLowerCase()===n.toLowerCase())){toast('Name already exists');return}
+const c=S.engcfg;c.hidden=c.hidden.filter(x=>x.toLowerCase()!==n.toLowerCase());
+if(!USERS.some(u=>u.u.toLowerCase()===n.toLowerCase()))c.add.push(n);
+sv();refreshUOPT();toast('Name added');go('settings')}
+function engDel(i){if(ME().eng)return;const n=engNames()[i];ask('Remove '+e(n)+' from the engineer names list? Old leads keep this name.',()=>{const c=S.engcfg;c.add=c.add.filter(x=>x!==n);if(!c.hidden.includes(n))c.hidden.push(n);sv();refreshUOPT();toast('Name removed');go('settings')})}
+{const s9=V.settings;V.settings=function(){s9.apply(this,arguments);if(ME().eng)return;
+$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><h3>Engineer names (admin)</h3><div style="display:flex;gap:8px"><input id="engn" placeholder="Engineer name"><button onclick="engAdd()">+ Add</button></div>'+(engNames().map((n,i)=>'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span>'+e(n)+'</span><button class="bd" onclick="engDel('+i+')">Remove</button></div>').join('')||'<p class="k">No names yet</p>')+'</div>')}}
+</script>
+</body></html>
