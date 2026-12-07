@@ -1407,4 +1407,85 @@ function cuRows(){document.querySelectorAll('#m button[onclick^="edit(\'customer
 const m=document.createElement('button'),w=document.createElement('button');m.textContent='📧 Mail';m.onclick=()=>cuMail(id);w.textContent='WhatsApp';w.style.background='#1f8f4e';w.onclick=()=>cuWa(id);b.before(m,' ',w,' ')})}
 new MutationObserver(cuRows).observe($('#m'),{childList:true,subtree:true});
 </script>
+<script>
+/* ===== AUTO-FILL MAIL ID EVERYWHERE ===== */
+const okM=s=>/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(s||'').trim());
+const nzM=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const l10=p=>String(p||'').replace(/\D/g,'').slice(-10);
+/* find the best known mail id for a name / phone from customers AND leads */
+function findMail(name,phone,self){
+ const n=nzM(name),p=l10(phone);
+ const hit=x=>x!==self&&okM(x.email)&&((n&&(nzM(x.name||x.company)===n))||(p.length===10&&l10(x.mobile||x.phone)===p));
+ const a=(S.customers||[]).find(hit)||(S.leads||[]).find(hit);
+ return a?a.email.trim():'';
+}
+function custMail(c){return !c?'':okM(c.email)?c.email.trim():findMail(c.name,c.mobile,c)}
+/* put the mail id into the box if empty, and remember it on the record when Send is clicked */
+function mailFill(inputId,btnId,guess,rec){
+ const el=document.getElementById(inputId);if(!el)return;
+ if(!okM(el.value)&&guess)el.value=guess;
+ const b=document.getElementById(btnId);
+ if(b&&rec)b.addEventListener('click',()=>{const v=el.value.trim();if(okM(v)&&rec.email!==v){rec.email=v;try{sv()}catch(x){}}},true);
+}
+{const f=qmail;qmail=function(id){f.apply(this,arguments);const q=S.quotes.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);mailFill('qm_to','qm_go',custMail(c),c)}}
+{const f=pfMail;pfMail=function(id){f.apply(this,arguments);const q=S.proformas.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);mailFill('pm_to','pm_go',custMail(c),c)}}
+{const f=cuMail;cuMail=function(id){f.apply(this,arguments);const c=S.customers.find(x=>x.id==id);if(!c)return;mailFill('cm_to','cm_go',custMail(c),c)}}
+{const f=lmail;lmail=function(id){f.apply(this,arguments);const l=S.leads.find(x=>x.id==id);if(!l)return;mailFill('lm_to','lm_go',findMail(l.company,l.phone,l),l)}}
+{const f=inMail;inMail=function(id){const l=S.leads.find(x=>x.id==id);if(l&&!okM(l.email)){const m=findMail(l.company,l.phone,l);if(m){l.email=m;try{sv()}catch(x){}}}f.apply(this,arguments)}}
+</script>
+<script>
+/* ===== AUTO-FILL EMAIL IN LEAD / CUSTOMER FORMS ===== */
+{const f=edit;edit=function(key,id){f.apply(this,arguments);
+ const m={leads:['f_company','f_phone'],customers:['f_name','f_mobile']}[key];if(!m)return;
+ const em=document.getElementById('f_email'),a=document.getElementById(m[0]),b=document.getElementById(m[1]);if(!em||!a)return;
+ const self=id?(S[key]||[]).find(x=>x.id==id):null;
+ const fill=()=>{if(okM(em.value))return;const g=findMail(a.value,b&&b.value,self);if(g)em.value=g};
+ [a,b].forEach(x=>x&&['change','blur'].forEach(ev=>x.addEventListener(ev,fill)));fill()}}
+</script>
+<script>
+/* ===== NOTIFICATION SOUND ===== */
+let AC=null;
+function ntAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(x){}}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,ntAudio,{passive:true}));
+function ntSound(){ntAudio();if(!AC)return;const t=AC.currentTime;
+ [[880,0],[1175,.2],[880,.4]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(AC.destination);
+ g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.18);o.start(t+d);o.stop(t+d+.2)});
+ try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
+{const t0=toast;toast=function(m){t0.apply(this,arguments);if(typeof m==='string'&&m.indexOf('🔔')===0)ntSound()}}
+
+/* ===== ANNOUNCEMENTS WITH FILE ATTACHMENTS ===== */
+const fsz=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+announce=function(){const adm=!ME().eng,a=(S.announce||[]).filter(r=>adm||(r.to||[]).includes(ME().u)).sort((x,y)=>y.id-x.id);
+$('#m').innerHTML='<h2>Announcements</h2>'+(adm?`<div class="c"><textarea id="an_m" rows="3" placeholder="Type the announcement"></textarea><p><label class="k">📎 Attach files (PDF, Excel, images… max 10 MB each)</label><input id="an_f" type="file" multiple></p><p><label><input type="checkbox" onchange="document.querySelectorAll('.an_t').forEach(c=>c.checked=this.checked)"> <b>All engineers</b></label></p><p>${engNames().map(n=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="an_t" value="${e(n)}"> ${e(n)}</label>`).join('')||'No engineers yet'}</p><button id="an_go" onclick="anSend()">Send</button></div>`:'')+
+(a.map(r=>`<div class="c" style="margin-top:10px"><div style="white-space:pre-wrap">${e(r.msg)}</div>${(r.files||[]).length?`<p>${r.files.map((f,i)=>`<button class="b2" style="margin:3px 6px 3px 0" onclick="anDl(${r.id},${i})">⬇ ${e(f.name)} <span class="k">(${fsz(f.size||0)})</span></button>`).join('')}</p>`:''}<div class="k">${e(r.by||'')} · ${new Date(r.id).toLocaleString('en-IN')}${adm?' · To: '+e((r.to||[]).join(', ')):''}</div>${adm?`<button class="bd" onclick="anDel(${r.id})">Delete</button>`:''}</div>`).join('')||'<p class="k">No announcements yet</p>')};
+V.announce=announce;
+async function anUp(file,rid){const t=await sbToken(),path='announce/'+rid+'-'+file.name.replace(/[^\w.\-]/g,'_');let r=null;
+ try{r=await fetch(SB_URL+'/storage/v1/object/daily-excel/'+path,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'x-upsert':'true','Content-Type':file.type||'application/octet-stream'},body:file})}catch(x){}
+ if(r&&r.ok)return{name:file.name,size:file.size,type:file.type,path};
+ if(file.size<=700*1024){const d=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});return{name:file.name,size:file.size,type:file.type,data:d}}
+ throw new Error(file.name+' upload failed'+(r?' ('+r.status+')':''))}
+anSend=async function(){if(ME().eng)return;let msg=$('#an_m').value.trim();const to=[...document.querySelectorAll('.an_t:checked')].map(c=>c.value),fl=[...($('#an_f').files||[])],btn=$('#an_go');
+ if(!msg&&!fl.length){toast('Type the announcement or attach a file');return}if(!to.length){toast('Select at least one engineer');return}
+ const big=fl.find(f=>f.size>10*1048576);if(big){toast(big.name+' is more than 10 MB');return}
+ if(!msg)msg='📎 File shared';const id=Date.now();btn.disabled=true;btn.textContent=fl.length?'Uploading…':'Sending…';
+ try{const files=[];for(const f of fl)files.push(await anUp(f,id));
+  (S.announce=S.announce||[]).push({id,msg,to,by:ME().u,files});sv();toast('Announcement saved');announce()}
+ catch(x){btn.disabled=false;btn.textContent='Send';toast('Not sent: '+x.message)}};
+async function anDl(id,i){const r=(S.announce||[]).find(x=>x.id==id),f=r&&(r.files||[])[i];if(!f)return;
+ try{let blob;if(f.data){blob=await (await fetch(f.data)).blob()}else{const t=await sbToken(),res=await fetch(SB_URL+'/storage/v1/object/daily-excel/'+f.path,{headers:{apikey:SB_KEY,Authorization:'Bearer '+t}});if(!res.ok)throw new Error('status '+res.status);blob=await res.blob()}
+  savef(f.name,new File([blob],f.name,{type:f.type||blob.type||'application/octet-stream'}))}
+ catch(x){toast('Download failed: '+x.message)}}
+
+/* ===== AUTO-FILL WHATSAPP NUMBER ===== */
+function findPhone(name,email,self){const n=nzM(name),m=String(email||'').trim().toLowerCase();
+ const hit=x=>x!==self&&waNum(x.mobile||x.phone)&&((n&&nzM(x.name||x.company)===n)||(m&&String(x.email||'').trim().toLowerCase()===m));
+ const a=(S.customers||[]).find(hit)||(S.leads||[]).find(hit);return a?waNum(a.mobile||a.phone):''}
+function waFill(rec,prop,guess){const el=document.getElementById('wa_n');if(!el)return;if(!waNum(el.value)&&guess)el.value=guess;
+ const b=document.querySelector('#mo button[onclick="waOpen()"]');
+ if(b&&rec)b.addEventListener('click',()=>{const v=waNum(el.value);if(v&&!waNum(rec[prop])){rec[prop]=v;try{sv()}catch(x){}}},true)}
+{const f=waLead;waLead=function(id){f.apply(this,arguments);const l=S.leads.find(x=>x.id==id);if(l)waFill(l,'phone',findPhone(l.company,l.email,l))}}
+{const f=cuWa;cuWa=function(id){f.apply(this,arguments);const c=S.customers.find(x=>x.id==id);if(c)waFill(c,'mobile',findPhone(c.name,c.email,c))}}
+{const f=waQuote;waQuote=async function(id){await f.apply(this,arguments);const q=S.quotes.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);waFill(c,'mobile',findPhone(c.name,c.email,c))}}
+{const f=pfWa;pfWa=async function(id){await f.apply(this,arguments);const q=S.proformas.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);waFill(c,'mobile',findPhone(c.name,c.email,c))}}
+</script>
 </body></html>
