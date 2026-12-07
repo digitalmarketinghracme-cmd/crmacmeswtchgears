@@ -997,7 +997,7 @@ const pick=(L,s,d)=>{const t=String(s).toLowerCase().trim();return L.find(x=>x.t
 const SRC=['Website','Phone','WhatsApp','Email','Walk-in','Quotation'],STA=['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost'];
 const tx=(r,k)=>{const j=map[k];if(j==null)return'';const v=r[j];if(v instanceof Date)return v.toISOString().slice(0,10);return String(v??'').trim().replace(/\.0$/,'')};
 const pd=s=>{if(!s)return'';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m){const y=m[3].length==2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}return''};
-const par=s=>fixArea(s);
+const par=s=>String(s||'').replace(/\s+/g,' ').trim()||'Not set';
 const add=[];rows.slice(start).forEach(r=>{const co=tx(r,'company');if(!co)return;add.push(fixLead({company:co,contact:tx(r,'contact'),phone:tx(r,'phone'),req:tx(r,'req'),src:pick(SRC,tx(r,'src'),'Phone'),status:pick(STA,tx(r,'status'),'New'),follow:pd(tx(r,'follow')),area:par(tx(r,'area')),owner:pick(UOPT,tx(r,'owner'),'Unassigned'),imp:'No'}))});
 if(!add.length){toast('No leads found');return}
 ask(`Found <b>${add.length}</b> lead(s). Add them to Leads?`,()=>{let n=Math.max(S.seq.leads||100,...S.leads.map(l=>+l.id||0));add.forEach(l=>{l.id=++n;S.leads.push(l)});S.seq.leads=n;sv();go('leads');toast(add.length+' leads added')})}
@@ -1022,7 +1022,7 @@ function fixPhone(s){s=String(s||'').trim();if(/^\d+(\.\d+)?e\+?\d+$/i.test(s))s
 function fixDate(s){s=String(s||'').trim();if(!s)return'';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);if(/^\d{5}$/.test(s))return new Date(Date.UTC(1899,11,30)+ +s*864e5).toISOString().slice(0,10);const m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m)return(m[3].length==2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const d=new Date(s);return isNaN(d)?'':new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 const ALS={web:'Website',site:'Website',call:'Phone',mobile:'Phone',wa:'WhatsApp',whatsap:'WhatsApp',mail:'Email',walkin:'Walk-in',visit:'Walk-in',quote:'Quotation'},ALT={followup:'Follow-up',quotesent:'Quotation Sent',quotation:'Quotation Sent',quoted:'Quotation Sent',won:'Converted',closed:'Converted',lead:'New',open:'New',dead:'Lost',cancelled:'Lost'};
 function kPick(L,s,def,al){const k=kNz(s);if(!k)return def;if(al&&al[k])return al[k];let m=L.find(x=>kNz(x)==k)||L.find(x=>k.length>=3&&kNz(x).startsWith(k));if(m)return m;let b=null,bd=99;L.forEach(x=>{const d=kLev(kNz(x),k);if(d<bd){bd=d;b=x}});return b&&bd<=Math.max(1,Math.floor(k.length*.3))?b:def}
-function fixLead(o){o.company=kCase(o.company);o.contact=kCase(o.contact);o.phone=fixPhone(o.phone);o.req=String(o.req||'').replace(/\s+/g,' ').trim();o.src=kPick(['Website','Phone','WhatsApp','Email','Walk-in','Quotation'],o.src,'Phone',ALS);o.status=kPick(['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost'],o.status,'New',ALT);o.follow=fixDate(o.follow);o.area=fixArea(o.area);if(!USERS.some(u=>u.u===o.owner))o.owner=kPick(UOPT,o.owner,'Unassigned');return o}
+function fixLead(o){o.company=kCase(o.company);o.contact=kCase(o.contact);o.phone=fixPhone(o.phone);o.req=String(o.req||'').replace(/\s+/g,' ').trim();o.src=kPick(['Website','Phone','WhatsApp','Email','Walk-in','Quotation'],o.src,'Phone',ALS);o.status=kPick(['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost'],o.status,'New',ALT);o.follow=fixDate(o.follow);o.area=String(o.area||'').replace(/\s+/g,' ').trim()||'Not set';if(!USERS.some(u=>u.u===o.owner))o.owner=kPick(UOPT,o.owner,'Unassigned');return o}
 function fixCust(o){o.name=kCase(o.name);o.contact=kCase(o.contact);o.mobile=fixPhone(o.mobile);o.email=String(o.email||'').trim().toLowerCase().replace(/\s+/g,'').replace(/,com$/,'.com').replace(/@(gmial|gamil|gmai)\./,'@gmail.');o.gstin=String(o.gstin||'').toUpperCase().replace(/\s/g,'');o.state=fixState(o.state);o.area=fixArea(o.area);o.address=String(o.address||'').replace(/\s+/g,' ').trim();return o}
 const isKinco=b=>{const k=kNz(b);return k.length>0&&kLev(k,'kinco')<=2};
 function kCat(n,c){const k=kPick(KCATS,c,'');if(k)return k;n=n||'';return/fd\d|servo ?drive/i.test(n)?'Servo Drives':/iwmc|servo ?mot|smh|sme\d/i.test(n)?'Servo Motors':/\bmk\d|hmi.{0,6}plc|plc.{0,6}hmi/i.test(n)?'HMI with PLC':/hmi|\bg[lt]?\d{3}|\bm\d{4}|touch/i.test(n)?'HMI & Touch Screens':/stepper|\b[23]m\d{3}|\bcs-?m/i.test(n)?'Stepper Drives & Motors':/remote ?i\/?o|\bkn\d/i.test(n)?'Remote I/O':/\bk[3-6]\d\d|\bks\d|plc|expansion/i.test(n)?'PLC & I/O Modules':/vfd|inverter|\bkc\d|\bcv\d|drive/i.test(n)?'VFD / Drives':/cable|connector|accessor/i.test(n)?'Cables & Accessories':'Other Kinco Products'}
@@ -1053,6 +1053,20 @@ const set=(id,v)=>{const el=$('#f_'+id);if(el&&v&&v!=='Not set'&&!el.value.trim(
 h.textContent=note+' · ✓ '+(t.sts||'')+' · '+(t.tradeNam||t.lgnm||'')}catch(x){_gl='';h.style.color='var(--er)';h.textContent=note+' · ✗ Could not reach Appyflow (internet / credits)'}}
 {const _e=edit;edit=function(key,id){_e(key,id);if(key!=='customers')return;const g=$('#f_gstin');if(!g)return;g.addEventListener('input',()=>{if(g.value.length===15)setTimeout(()=>{const h=g.nextElementSibling;if(h)gstFetch(g.value,h)},50)})}}
 {const s=V.settings;V.settings=function(){s();if(ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><h3>GST lookup (Appyflow)</h3><p class="k">Paste the key_secret from your appyflow.in dashboard. Then GSTIN in the customer form auto-fills name, address, state and area.</p><input id="apk" placeholder="key_secret" value="'+e(S.appyKey||'')+'"><p><button onclick="S.appyKey=$(\'#apk\').value.trim();_gl=\'\';sv();toast(\'GST key saved\')">Save key</button></p></div>')}}
+
+/* ===== v6: Undo / Redo for leads, customers, products (admin) ===== */
+const UR={u:[],r:[]},URK=['leads','customers','c','products'];
+const urSnap=()=>JSON.stringify({leads:S.leads,customers:S.customers,products:S.products,seq:URK.reduce((a,k)=>(a[k]=S.seq[k],a),{})});
+function snap(l){if(ME().eng)return;const x=urSnap();if(UR.u.length&&UR.u[UR.u.length-1].d===x)return;UR.u.push({d:x,l:l||''});if(UR.u.length>20)UR.u.shift();UR.r=[];urUI()}
+function urApply(x){const o=JSON.parse(x);S.leads=o.leads;S.customers=o.customers;S.products=o.products;Object.keys(o.seq).forEach(k=>{if(o.seq[k]!=null)S.seq[k]=o.seq[k]});sv();go(cur)}
+function urStep(from,to,msg){const now=urSnap();while(from.length){const t=from.pop();if(t.d!==now){to.push({d:now,l:t.l});urApply(t.d);toast(msg+(t.l?': '+t.l:''));urUI();return}}toast('Nothing to '+msg.toLowerCase());urUI()}
+const undo=()=>urStep(UR.u,UR.r,'Undone'),redo=()=>urStep(UR.r,UR.u,'Redone');
+function urUI(){let b=$('#urb');if(ME().eng){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='urb';b.style.cssText='position:fixed;right:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;gap:6px';document.body.appendChild(b)}
+const k=UR.u.length+'/'+UR.r.length;if(b.dataset.k===k)return;b.dataset.k=k;b.innerHTML='<button class="b2" onclick="undo()" '+(UR.u.length?'':'disabled')+'>↶ Undo</button><button class="b2" onclick="redo()" '+(UR.r.length?'':'disabled')+'>↷ Redo</button>'}
+{const a=ask;ask=function(m,cb){a(m,()=>{snap('confirmed action');cb()})}}
+{const s0=sav;sav=function(k,i){if(URK.includes(k))snap('save '+k);return s0(k,i)}}
+{const f=autoFix;autoFix=function(k){snap('auto-fix '+k);f(k)}}
+setInterval(urUI,1500);
 
 boot();
 </script><script>/* visual effects only: dashboard hero, count-up, tilt, ripple, theme toggle, avatar */
