@@ -935,10 +935,11 @@ S.leads.push(l);q.lead=l.id;sv();toast('Moved to Important section');go('importa
 {const _e4=ext;ext=function(){_e4();S.navcfg=S.navcfg||{hidden:[],custom:[]};S.navcfg.hidden=S.navcfg.hidden||[];S.navcfg.custom=S.navcfg.custom||[]}}
 ext();
 const NAVR=['settings','customers','quotes','proformas','reports'];
+const ENGOK=['leads','important','ereports','catalogs'];
 function csReg(c){const F=[['name',c.cols[0]],...c.cols.slice(1).map((x,i)=>['c'+(i+1),x])];FM[c.id]=F;S[c.id]=S[c.id]||[];V[c.id]=()=>list(c.id,(c.icon||'')+' '+c.name,F.map(f=>f[0]),F)}
 function applyNav(){const n=S.navcfg||{hidden:[],custom:[]},nav=$('#nav');if(!nav)return;nav.querySelectorAll('a.cus').forEach(a=>a.remove());const st=nav.querySelector('a[data-k=settings]');
 n.custom.forEach(c=>{csReg(c);if(st)st.insertAdjacentHTML('beforebegin',`<a class="cus" data-k="${c.id}" onclick="go('${c.id}')">${e(c.icon||'📁')} ${e(c.name)}</a>`)});
-nav.querySelectorAll('a[data-k]').forEach(a=>{const k=a.dataset.k,cus=a.classList.contains('cus');a.style.display=(n.hidden.includes(k)||(ME().eng&&(NAVR.includes(k)||cus)))?'none':''})}
+nav.querySelectorAll('a[data-k]').forEach(a=>{const k=a.dataset.k,cus=a.classList.contains('cus');a.style.display=(n.hidden.includes(k)||(ME().eng&&(!ENGOK.includes(k)||cus)))?'none':''})}
 {const _go=go;go=function(k){const n=S.navcfg||{hidden:[]};if(n.hidden.includes(k)&&k!=='dash'&&k!=='settings')k='dash';applyNav();_go(k)}}
 {const _en=enter;enter=async function(){await _en.apply(this,arguments);applyNav()}}
 function secui(){const n=S.navcfg,rows=[...document.querySelectorAll('#nav a[data-k]')].filter(a=>!['dash','settings'].includes(a.dataset.k));
@@ -1092,6 +1093,8 @@ if(!b){b=document.createElement('div');b.id='urb';b.style.cssText='position:fixe
 const tu=UR.u[UR.u.length-1],tr=UR.r[UR.r.length-1],k=UR.u.length+'/'+UR.r.length+'/'+(tu?tu.l:'')+'/'+(tr?tr.l:'');if(b.dataset.k===k)return;b.dataset.k=k;
 b.innerHTML='<button class="b2" onclick="undo()" title="'+e(tu?'Undo: '+tu.l:'Nothing to undo')+' (Ctrl+Z)" '+(UR.u.length?'':'disabled')+'>↶ Undo</button><button class="b2" onclick="redo()" title="'+e(tr?'Redo: '+tr.l:'Nothing to redo')+' (Ctrl+Y)" '+(UR.r.length?'':'disabled')+'>↷ Redo</button>'}
 {const g=go;go=function(k){if(!UR.base&&!ME().eng)urRebase();return g(k)}}
+/* Engineers: only Leads, Important leads, Engineers Report and Catalogs; everything else is admin only */
+{const g2=go;go=function(k){if(ME().eng&&!ENGOK.includes(k))k='leads';return g2(k)}}
 document.addEventListener('keydown',ev=>{if(!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;const t=ev.target,tn=(t&&t.tagName)||'';if(/INPUT|TEXTAREA|SELECT/.test(tn)||(t&&t.isContentEditable))return;const k=(ev.key||'').toLowerCase();if(k==='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if(k==='y'||(k==='z'&&ev.shiftKey)){ev.preventDefault();redo()}});
 setInterval(urUI,1500);
 
