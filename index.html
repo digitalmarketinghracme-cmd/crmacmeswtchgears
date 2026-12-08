@@ -1200,7 +1200,9 @@ Chennai-600001
 https://acmeswitchgears.in/
 acmekinco@gmail.com
 For Quotations / Query WhatsApp +91 81110 09954`;
-const qmUrl=()=>(localStorage.getItem('acme_mailurl')||'').trim();
+const MAIL_URL_DEFAULT='https://script.google.com/macros/s/AKfycbxKI5nuQKXdNIJaztcZIIMJctdKzwKWUSly8pwJ7gnnZyqKb7B0zvAm63NgT__TMKlY/exec';
+try{if(localStorage.getItem('acme_mailurl_v')!=='3'){localStorage.removeItem('acme_mailurl');localStorage.setItem('acme_mailurl_v','3')}}catch(x){}
+const qmUrl=()=>(localStorage.getItem('acme_mailurl')||MAIL_URL_DEFAULT).trim();
 function qmail(id){if(ME().eng)return;const q=S.quotes.find(x=>x.id==id),c=cust(q.cid);
 $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>Mail quotation ${e(q.no)}</h3><label>Customer mail id</label><input id="qm_to" type="email" value="${e(c.email||'')}"><label>Subject</label><input id="qm_s" value="${e('Quotation '+q.no+' - ACME Switchgears')}"><label>Message</label><textarea id="qm_b" rows="12">${e(QMT)}</textarea><p><button id="qm_go" onclick="qmSend(${id})">Send with PDF</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 async function qmSend(id){const to=$('#qm_to').value.trim(),subject=$('#qm_s').value,body=$('#qm_b').value,btn=$('#qm_go');
@@ -1487,5 +1489,78 @@ function waFill(rec,prop,guess){const el=document.getElementById('wa_n');if(!el)
 {const f=cuWa;cuWa=function(id){f.apply(this,arguments);const c=S.customers.find(x=>x.id==id);if(c)waFill(c,'mobile',findPhone(c.name,c.email,c))}}
 {const f=waQuote;waQuote=async function(id){await f.apply(this,arguments);const q=S.quotes.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);waFill(c,'mobile',findPhone(c.name,c.email,c))}}
 {const f=pfWa;pfWa=async function(id){await f.apply(this,arguments);const q=S.proformas.find(x=>x.id==id);if(!q)return;const c=cust(q.cid);waFill(c,'mobile',findPhone(c.name,c.email,c))}}
+</script>
+<script>
+/* ===== v4 FIXES: quotation/proforma search, customer picker search, mail fixes ===== */
+const LSQ={};
+function lsExtra(key,tr){
+ const m=/(?:qedit|pfedit)\((\d+)\)/.exec(tr.innerHTML);if(!m)return'';
+ const r=(S[key]||[]).find(x=>x.id==m[1]);if(!r)return'';
+ const c=cust(r.cid)||{};
+ return [c.name,c.mobile,c.email,c.gstin,c.contact,c.area,c.state,r.ref,r.remarks,r.owner,r.status,
+  (r.items||[]).map(i=>[i.desc,i.code,i.hsn,i.brand].join(' ')).join(' ')].join(' ').toLowerCase()}
+function lsFilter(key){
+ const inp=document.getElementById('lsx');if(!inp)return;
+ LSQ[key]=inp.value;
+ const ws=inp.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0,t=0;
+ document.querySelectorAll('#m tbody tr').forEach(tr=>{
+  const td=tr.children;if(td.length<4)return;t++;
+  if(tr.dataset.x===undefined)tr.dataset.x=lsExtra(key,tr);
+  const txt=([...td].slice(0,-1).map(x=>x.textContent).join(' ')+' '+tr.dataset.x).toLowerCase();
+  const ok=ws.every(w=>txt.includes(w));tr.style.display=ok?'':'none';if(ok)n++});
+ const c=document.getElementById('lsc');if(c)c.textContent=ws.length?n+' of '+t+' match':t+' record(s)'}
+function addListSearch(key){
+ const m=document.getElementById('m'),bar=m.querySelector('.bar'),tw=m.querySelector('.tw');
+ if(!bar||!tw||document.getElementById('lsx'))return;
+ const i=document.createElement('input');i.id='lsx';i.autocomplete='off';
+ i.placeholder='🔍 Search no., customer, mobile, product, engineer, status…';
+ i.value=LSQ[key]||'';i.oninput=()=>lsFilter(key);bar.insertBefore(i,bar.firstChild);
+ const p=document.createElement('p');p.className='k';p.id='lsc';tw.after(p);lsFilter(key)}
+{const f=quotes;quotes=function(){f.apply(this,arguments);addListSearch('quotes')};V.quotes=quotes}
+{const f=proformas;proformas=function(){f.apply(this,arguments);addListSearch('proformas')};V.proformas=proformas}
+
+/* searchable customer picker inside the quotation / proforma form */
+function qcSearch(){
+ const sel=document.querySelector('#m select[onchange^="Q.cid"]');if(!sel||sel.dataset.sx)return;sel.dataset.sx=1;
+ const box=sel.parentElement,i=document.createElement('input');
+ i.placeholder='🔍 Search customer (name, mobile, GSTIN, area)…';i.autocomplete='off';i.style.marginBottom='6px';
+ box.parentElement.insertBefore(i,box);
+ i.oninput=()=>{
+  const ws=i.value.toLowerCase().split(/\s+/).filter(Boolean),cur=Q.cid;
+  const hit=c=>ws.every(w=>[c.name,c.mobile,c.contact,c.gstin,c.area,c.email,c.address,c.state].join(' ').toLowerCase().includes(w));
+  let list=S.customers.filter(c=>!ws.length||hit(c));
+  if(ws.length&&list.length&&!list.some(c=>c.id==cur)){Q.cid=list[0].id;qcalc();qarea()}
+  if(!list.some(c=>c.id==Q.cid)){const c0=S.customers.find(c=>c.id==Q.cid);if(c0)list=[c0].concat(list)}
+  sel.innerHTML=list.map(c=>`<option value="${c.id}" ${c.id==Q.cid?'selected':''}>${e(c.name)}</option>`).join('')||'<option value="">No customer found</option>';
+  if(ws.length&&!S.customers.some(hit))toast('No customer matches “'+i.value+'”');
+  try{qprev()}catch(x){}}}
+{const f=qform;qform=function(){f.apply(this,arguments);qcSearch()}}
+
+/* mail script URL: ask once in every mail box, save on send */
+function addUrlBox(btnId,inId){const b=document.getElementById(btnId);if(!b||qmUrl()||document.getElementById(inId))return;
+ const i=document.createElement('input');i.id=inId;i.placeholder='Paste mail script URL (one time)';b.parentElement.before(i)}
+function saveMailUrl(inId){const u=document.getElementById(inId);if(u&&u.value.trim())localStorage.setItem('acme_mailurl',u.value.trim())}
+{const f=qmail;qmail=function(id){f.apply(this,arguments);addUrlBox('qm_go','qm_u2')}}
+{const f=lmail;lmail=function(id){f.apply(this,arguments);addUrlBox('lm_go','lm_u2')}}
+const mailDone=()=>!document.getElementById('mo').innerHTML.trim();
+const refreshList=k=>{try{if(typeof cur!=='undefined'&&cur===k)go(k)}catch(x){}};
+/* quotation mail: save URL, mark Draft -> Sent after a confirmed send */
+{const f=qmSend;qmSend=async function(id){saveMailUrl('qm_u2');await f.apply(this,arguments);
+ if(mailDone()){const q=S.quotes.find(x=>x.id==id);if(q&&q.status==='Draft'){q.status='Sent';sv();refreshList('quotes')}}}}
+/* proforma mail: same */
+{const f=pfSend;pfSend=async function(id){await f.apply(this,arguments);
+ if(mailDone()){const q=S.proformas.find(x=>x.id==id);if(q&&q.status==='Draft'){q.status='Sent';sv();refreshList('proformas')}}}}
+/* lead intro mail: same payload as the other intro mails (catalogue attached by the script), remember it was sent */
+lmSend=async function(id){saveMailUrl('lm_u2');
+ const to=$('#lm_to').value.trim(),body=$('#lm_b').value,btn=$('#lm_go');
+ if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){toast('Enter a valid mail id');return}
+ const l=S.leads.find(x=>x.id==id);if(!l)return;
+ if(ME().eng){window.open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(to)+'&su='+encodeURIComponent(LMS)+'&body='+encodeURIComponent(body),'_blank');l.email=to;sv();$('#mo').innerHTML='';return}
+ if(!qmUrl()){toast('Paste the mail script URL');return}
+ btn.disabled=true;btn.textContent='Sending…';
+ try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'intro',token:await sbToken(),to,subject:LMS,body})});
+  const t=(await r.text()).trim();if(t!=='ok')throw new Error(t.slice(0,120));
+  l.email=to;l.intro=today();sv();$('#mo').innerHTML='';toast('Mail sent to '+to)}
+ catch(x){btn.disabled=false;btn.textContent='Send mail';toast('Not confirmed: '+x.message+'. Check Gmail Sent before retrying.')}};
 </script>
 </body></html>
