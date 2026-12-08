@@ -1574,4 +1574,95 @@ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){navigator.s
 (()=>{try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(x){}
 if(window.Notification&&Notification.permission==='default'){const ask=()=>{try{Notification.requestPermission()}catch(x){}};addEventListener('click',ask,{once:true})}})();
 </script>
+<style>#m tbody tr.rowopen{cursor:pointer}#m tbody tr.rowopen:hover td{background:rgba(47,107,255,.07)}</style>
+<script>
+/* Row click: Leads/Customers open edit; Quotations/Proforma open PDF (Edit button still edits) */
+(function(){
+  var VIEWS=['leads','customers','quotes','proformas'];
+  function curView(){var a=document.querySelector('#nav a.on');return a?a.dataset.k:''}
+  function rowBtn(tr){
+    var v=curView(),re=(v==='quotes'||v==='proformas')?/^\s*(prQ|prPF)\(/:/^\s*edit\(/;
+    var bs=tr.querySelectorAll('button[onclick]');
+    for(var i=0;i<bs.length;i++){
+      if(re.test(bs[i].getAttribute('onclick'))) return bs[i];
+    }
+    return null;
+  }
+  function mark(){
+    if(VIEWS.indexOf(curView())<0) return;
+    document.querySelectorAll('#m tbody tr').forEach(function(tr){
+      tr.classList.toggle('rowopen',!!rowBtn(tr));
+    });
+  }
+  new MutationObserver(mark).observe(document.getElementById('m'),{childList:true,subtree:true});
+  document.addEventListener('click',function(ev){
+    if(VIEWS.indexOf(curView())<0) return;
+    var t=ev.target;
+    if(t.closest('button,a,input,select,textarea,label')) return;
+    var tr=t.closest('#m tbody tr'); if(!tr) return;
+    var b=rowBtn(tr); if(b) b.click();
+  });
+})();
+</script>
+<script>
+/* One quotation = one sale: block a second invoice for the same quotation / its proforma, so Reports never double the qty */
+(function(){
+  var oq=window.q2i,op=window.pf2i;
+  if(typeof oq==='function')window.q2i=function(id){
+    var q=S.quotes.find(function(x){return x.id==id});
+    if(q){
+      var pf=(S.proformas||[]).find(function(p){return p.src==q.no&&p.inv});
+      var done=q.inv||(pf&&pf.inv);
+      if(done){toast('Already invoiced ('+done+'). One quotation = one sale.');return}
+    }
+    return oq.apply(this,arguments);
+  };
+  if(typeof op==='function')window.pf2i=function(id){
+    var p=(S.proformas||[]).find(function(x){return x.id==id});
+    if(p){
+      var sq=S.quotes.find(function(x){return x.no==p.src});
+      var sib=(S.proformas||[]).find(function(x){return x.id!=p.id&&p.src&&x.src==p.src&&x.inv});
+      var done=p.inv||(sq&&sq.inv)||(sib&&sib.inv);
+      if(done){toast('Already invoiced ('+done+'). One quotation = one sale.');return}
+    }
+    return op.apply(this,arguments);
+  };
+})();
+</script>
+<script>
+/* Reports: button to remove duplicate (unpaid) invoices of the same order, keeping the paid / first one */
+(function(){
+  function sig(i){return i.cid+'|'+i.items.map(function(t){return t.pid+':'+t.qty+':'+t.rate+':'+t.disc}).sort().join(',')}
+  function dups(){
+    var g={},out=[];
+    S.invoices.forEach(function(i){(g[sig(i)]=g[sig(i)]||[]).push(i)});
+    Object.keys(g).forEach(function(k){
+      var a=g[k]; if(a.length<2) return;
+      a.sort(function(x,y){return paid(y)-paid(x)||x.id-y.id});
+      a.slice(1).forEach(function(i){if(!i.pays.length) out.push(i)});
+    });
+    return out;
+  }
+  window.fixDupInv=function(){
+    var d=dups();
+    if(!d.length){toast('No duplicate invoices found. If one invoice shows qty 2, open Invoices > Edit and set Qty to 1.');return}
+    ask('Remove '+d.length+' duplicate unpaid invoice(s): <b>'+d.map(function(i){return e(i.no)}).join(', ')+'</b>? The paid / first invoice is kept and stock is restored.',function(){
+      d.forEach(function(i){
+        i.items.forEach(function(t){var p=S.products.find(function(x){return x.id==t.pid});if(p)p.stock+=t.qty});
+        S.quotes.forEach(function(q){if(q.inv==i.no)delete q.inv});
+        (S.proformas||[]).forEach(function(q){if(q.inv==i.no)delete q.inv});
+      });
+      var ids=d.map(function(i){return i.id});
+      S.invoices=S.invoices.filter(function(x){return ids.indexOf(x.id)<0});
+      sv();toast(d.length+' duplicate invoice(s) removed');go('reports');
+    });
+  };
+  var r0=V.reports;
+  V.reports=function(){
+    r0.apply(this,arguments);
+    var h=document.querySelector('#m h2');
+    if(h&&!ME().eng) h.insertAdjacentHTML('afterend','<div class="bar"><button class="bd" onclick="fixDupInv()">Fix duplicate invoices</button></div>');
+  };
+})();
+</script>
 </body></html>
