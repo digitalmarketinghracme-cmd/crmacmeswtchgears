@@ -233,6 +233,8 @@ const istat=i=>{const p=paid(i),g=calc(i.items,i.intra).grand;return p>=g?'Paid'
 const tag=s=>`<span class="tag ${e(s.split(' ')[0])}">${e(s)}</span>`;
 function ieNo(el){const v=el.value.trim();if(!v){toast('Invoice number cannot be empty');el.value=IE.no;return}if(S.invoices.some(x=>x.no==v&&x.id!=IE.id)){toast('Number '+v+' already exists');el.value=IE.no;return}IE.no=v}
 const pad=n=>String(n).padStart(3,'0');
+const srchTxt=r=>Object.values(r||{}).map(v=>v&&typeof v==='object'?JSON.stringify(Object.values(v)):v).join(' ').toLowerCase();
+const srchHit=(r,q)=>{const w=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return true;const t=srchTxt(r);return w.every(x=>t.includes(x))};
 /* Document numbers: AS/Q/001, AS/PF/001, AS/INV/001 - next number always continues from the highest existing (or edited) number */
 const NOPFX={q:'AS/Q/',pf:'AS/PF/',i:'AS/INV/'},NOLST={q:'quotes',pf:'proformas',i:'invoices'};
 function nxtPeek(k){const pf=NOPFX[k],seq=S.seq||(S.seq={});if(k==='q'){if(!seq.qfix){seq.q=25;seq.qfix=1}return +seq.q||25}let m=+seq[k]||0;(S[NOLST[k]]||[]).forEach(x=>{const s=String((x&&x.no)||'').trim().toUpperCase();if(s.startsWith(pf)&&/^\d+$/.test(s.slice(pf.length))){const n=+s.slice(pf.length);if(n>m)m=n}});if(k==='q'&&m<25)m=25;return m}
@@ -260,7 +262,7 @@ $('#m').innerHTML=`<h2>Dashboard</h2><div class="g">${card('Leads',VIS('leads').
 <div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div class="c"><b>Today’s follow-ups</b>${fu.map(l=>`<div>${e(l.company)} – ${e(l.req)} (${fd(l.follow)})</div>`).join('')||'<div class="k">None due</div>'}</div><div class="c"><b>Low-stock alerts</b>${low.slice(0,15).map(p=>`<div>${e(p.name)} – ${p.stock} ${e(p.unit)}</div>`).join('')||'<div class="k">All good</div>'}</div><div class="c"><b> Important leads</b>${VIS('leads').filter(l=>l.imp=='Yes'&&!['Converted','Lost'].includes(l.status)).slice(0,15).map(l=>`<div> ${e(l.company)} – ${e(l.req)}${l.owner&&l.owner!='Unassigned'?' ('+e(l.owner)+')':''}</div>`).join('')||'<div class="k">None marked</div>'}</div></div>`}
 function list(key,title,cols,F,fm={}){const q=($('#q')||{}).value||'';
 $('#m').innerHTML=`<h2>${title}</h2><div class="bar"><input id="q" placeholder="Search…" value="${e(q)}" oninput="rows()">${key=='leads'?`<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" style="width:auto" ${IMPO?'checked':''} onchange="IMPO=this.checked;rows()"> ⭐ Important only</label>`:''}${key=='leads'||key=='customers'?`<input id="qa" list="qadl" placeholder="🔍 Search area / city…" autocomplete="off" style="max-width:230px" value="${e(AF)}" oninput="AF=this.value;rows()"><datalist id="qadl">${AREAS.slice(1).map(a=>`<option value="${e(a)}">`).join('')}</datalist>`:''}${CE(key)?`<button onclick="edit('${key}')">+ Add</button>`:''}<button class="b2" onclick="ex('xlsx','${key}')">Excel</button><button class="b2" onclick="ex('pdf','${key}')">PDF</button></div><div class="c tw"><table><thead><tr>${cols.map(c=>`<th>${F.find(f=>f[0]==c)[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb"></tbody></table></div><p class="k" id="cnt"></p>`;
-window.LAST={key,title,cols,F};window.rows=()=>{const s=$('#q').value.toLowerCase(),LIM=250,all=VIS(key).filter(r=>JSON.stringify(r).toLowerCase().includes(s)&&(!AF||String(r.area||'').toLowerCase().includes(AF.toLowerCase()))&&!(key=='leads'&&IMPO&&r.imp!='Yes'));$('#cnt').textContent=all.length>LIM?`Showing first ${LIM} of ${all.length} – type in the search box to find the rest.`:`${all.length} record(s)`;$('#tb').innerHTML=all.slice(0,LIM).map(r=>`<tr>${cols.map(c=>`<td>${fm[c]?fm[c](r[c],r):e(r[c])}</td>`).join('')}<td class="r">${CE(key)?`<button class="b2" onclick="edit('${key}',${r.id})">Edit</button>`:''} ${CD()||key=='leads'?`<button class="bd" onclick="del('${key}',${r.id})">Delete</button>`:''}${key=='leads'?` <button onclick="lmail(${r.id})">📧 Intro</button>`:''}${key=='leads'&&r.status!='Converted'?` <button onclick="conv(${r.id})">→ Customer</button>`:''}${key=='leads'&&!ME().eng?` <button class="b2" onclick="limp(${r.id})">${r.imp=='Yes'?'☆ Unmark':'★ Important'}</button>`:''}</td></tr>`).join('')||'<tr><td>No records</td></tr>'};rows()}
+window.LAST={key,title,cols,F};window.rows=()=>{const s=$('#q').value.toLowerCase(),LIM=250,all=VIS(key).filter(r=>srchHit(r,s)&&(!AF||String(r.area||'').toLowerCase().includes(AF.toLowerCase()))&&!(key=='leads'&&IMPO&&r.imp!='Yes'));$('#cnt').textContent=all.length>LIM?`Showing first ${LIM} of ${all.length} – type in the search box to find the rest.`:`${all.length} record(s)`;$('#tb').innerHTML=all.slice(0,LIM).map(r=>`<tr>${cols.map(c=>`<td>${fm[c]?fm[c](r[c],r):e(r[c])}</td>`).join('')}<td class="r">${CE(key)?`<button class="b2" onclick="edit('${key}',${r.id})">Edit</button>`:''} ${CD()||key=='leads'?`<button class="bd" onclick="del('${key}',${r.id})">Delete</button>`:''}${key=='leads'?` <button onclick="lmail(${r.id})">📧 Intro</button>`:''}${key=='leads'&&r.status!='Converted'?` <button onclick="conv(${r.id})">→ Customer</button>`:''}${key=='leads'&&!ME().eng?` <button class="b2" onclick="limp(${r.id})">${r.imp=='Yes'?'☆ Unmark':'★ Important'}</button>`:''}</td></tr>`).join('')||'<tr><td>No records</td></tr>'};rows()}
 function edit(key,id){const F=FF(key),r=S[key].find(x=>x.id==id)||{};
 $('#mo').innerHTML=`<div class="mo"><div class="mb"><h3>${id?'Edit':'Add'}</h3><div class="f">${F.map(f=>`<div class="${f[2]=='w'?'w':''}"><label>${f[1]}</label>${Array.isArray(f[2])?`<select id="f_${f[0]}">${f[2].map(o=>`<option ${o==r[f[0]]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="f_${f[0]}" type="${f[2]=='number'||f[2]=='date'?f[2]:'text'}" step="any" value="${e(r[f[0]]??'')}">`}</div>`).join('')}</div><p><button onclick="sav('${key}',${id||0})">Save</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 function sav(key,id){const F=FF(key);const o={};F.forEach(f=>{let v=$('#f_'+f[0]).value;o[f[0]]=f[2]=='number'?+v||0:v});
@@ -494,7 +496,7 @@ function ext(){['suppliers','purchases','employees','expenses','moves'].forEach(
 ext();
 async function savef(fn,data){try{const D=await claude.use('downloads');if(!D)throw 0;await D.save({filename:fn,data})}catch(x){if(x&&x.code==='declined')return;try{const b=new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500)}catch(y){toast('Download failed')}}}
 function inventory(){const m=S.moves.slice(-10).reverse();$('#m').innerHTML=`<h2>Inventory</h2><div class="bar"><input id="iq" placeholder="Search product…" oninput="irows()"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="il" style="width:auto" onchange="irows()"> Low stock only</label></div><div class="c tw"><table><thead><tr><th>Code</th><th>Product</th><th>Stock</th><th>Min</th><th></th></tr></thead><tbody id="ib"></tbody></table></div><p class="k" id="ic"></p><h3>Recent stock movements</h3><div class="c tw"><table><thead><tr><th>Date</th><th>Product</th><th>Change</th><th>Reason</th></tr></thead><tbody>${m.map(x=>`<tr><td>${fd(x.date)}</td><td>${e(S.products.find(p=>p.id==x.pid)?.name)}</td><td>${x.qty>0?'+':''}${x.qty}</td><td>${e(x.why)}</td></tr>`).join('')||'<tr><td>No movements yet</td></tr>'}</tbody></table></div>`;irows()}
-function irows(){const s=$('#iq').value.toLowerCase(),lo=$('#il').checked,a=S.products.filter(p=>(!lo||isLow(p))&&(p.name+' '+p.code).toLowerCase().includes(s));$('#ic').textContent=a.length>250?`Showing first 250 of ${a.length} – search to narrow.`:a.length+' item(s)';$('#ib').innerHTML=a.slice(0,250).map(p=>`<tr><td>${e(p.code)}</td><td>${e(p.name)}</td><td>${isLow(p)?`<b style="color:var(--er)">${p.stock} ⚠</b>`:p.stock}</td><td>${p.min}</td><td class="r"><button onclick="adj(${p.id})">Adjust stock</button> <button class="b2" onclick="edit('products',${p.id})">Edit</button></td></tr>`).join('')||'<tr><td>No items</td></tr>'}
+function irows(){const s=$('#iq').value.toLowerCase(),lo=$('#il').checked,a=S.products.filter(p=>(!lo||isLow(p))&&srchHit(p,s));$('#ic').textContent=a.length>250?`Showing first 250 of ${a.length} – search to narrow.`:a.length+' item(s)';$('#ib').innerHTML=a.slice(0,250).map(p=>`<tr><td>${e(p.code)}</td><td>${e(p.name)}</td><td>${isLow(p)?`<b style="color:var(--er)">${p.stock} ⚠</b>`:p.stock}</td><td>${p.min}</td><td class="r"><button onclick="adj(${p.id})">Adjust stock</button> <button class="b2" onclick="edit('products',${p.id})">Edit</button></td></tr>`).join('')||'<tr><td>No items</td></tr>'}
 function adj(id){const p=S.products.find(x=>x.id==id);$('#mo').innerHTML=`<div class="mo"><div class="mb"><h3>${e(p.name)}</h3><p class="k">Current stock: ${p.stock}</p><div class="f"><div><label>Change (+ add / − reduce)</label><input id="aq" type="number" step="any"></div><div><label>Reason</label><input id="ar" value="Stock adjustment"></div></div><p><button onclick="adj2(${id})">Save</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 function adj2(id){const p=S.products.find(x=>x.id==id),v=parseFloat($('#aq').value);if(!v||p.stock+v<0){toast('Enter a valid change (stock cannot go below 0)');return}p.stock+=v;S.moves.push({date:today(),pid:id,qty:v,why:$('#ar').value});sv();$('#mo').innerHTML='';inventory()}
 function purchases(){$('#m').innerHTML=`<h2>Purchases</h2><div class="bar"><button onclick="PE=0;pnew()">+ New purchase</button><button class="b2" onclick="ex('xlsx','purchases')">Excel</button><button class="b2" onclick="ex('pdf','purchases')">PDF</button></div><div class="c tw"><table><thead><tr><th>Bill no.</th><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th class="r">Total</th><th></th></tr></thead><tbody>${S.purchases.map(x=>`<tr><td>${e(x.bill)}</td><td>${fd(x.date)}</td><td>${e(S.suppliers.find(s=>s.id==x.sid)?.name)}</td><td>${e(S.products.find(p=>p.id==x.pid)?.name)}</td><td>${x.qty}</td><td class="r">${inr(x.total)}</td><td class="r"><button class="b2" onclick="pedit(${x.id})">Edit</button> <button class="bd" onclick="pdel(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td>No purchases yet</td></tr>'}</tbody></table></div>`}
@@ -593,7 +595,9 @@ if(applyNoHSN())sv();
 const SB_URL='https://nbkyfjfgpzwnabfeorkx.supabase.co',SB_KEY='sb_publishable_ilyGQd50WNvT4OgFaqlqwA_VPYjq1gm';
 const engNames=()=>{const c=S.engcfg||{},hid=c.hidden||[];return [...new Set([...USERS.filter(u=>u.r==='Engineer').map(u=>u.u),...(c.add||[])])].filter(n=>!hid.includes(n))};
 const refreshUOPT=()=>{UOPT.splice(0,UOPT.length,'Unassigned',...engNames())};
-const isK=p=>/kinco/i.test(p.brand||'');const VIS=k=>k==='products'?S.products.filter(isK):ME().eng&&(k==='leads'||k==='quotes'||k==='proformas')?S[k].filter(x=>x.owner===ME().u):S[k];
+const isK=p=>/kinco/i.test(p.brand||'');const noKey=x=>{const m=String((x&&x.no)||'').match(/(\d+)\s*$/);return m?+m[1]:1e15};
+const noSort=a=>a.slice().sort((x,y)=>noKey(x)-noKey(y)||String((x&&x.no)||'').localeCompare(String((y&&y.no)||''),undefined,{numeric:true}));
+const VIS=k=>{const r=k==='products'?S.products.filter(isK):ME().eng&&(k==='leads'||k==='quotes'||k==='proformas')?S[k].filter(x=>x.owner===ME().u):S[k];return(k==='quotes'||k==='proformas')?noSort(r):r};
 const CE=k=>!ME().eng||k==='leads';
 const CD=()=>!ME().eng;
 const sbSave=s=>{SBS=s;try{s?localStorage.setItem('acme_sb',JSON.stringify(s)):localStorage.removeItem('acme_sb')}catch(x){}};
@@ -727,7 +731,7 @@ const erVis=()=>ME().eng?erAll().filter(r=>r.owner&&r.owner===ME().u):erAll();
 const erOwn=r=>!!r&&(!ME().eng||(!!r.owner&&r.owner===ME().u));
 const erTag=s=>{const c=ERCOL[s]||'#6a7391';return `<span class="tag" style="background:${c}22;color:${c}">${e(s)}</span>`};
 function erFiltered(){const q=ERF.q.toLowerCase();
-return erVis().filter(r=>(!q||JSON.stringify(r).toLowerCase().includes(q))&&(!ERF.st||r.status===ERF.st)&&(!ERF.en||r.owner===ERF.en)&&(!ERF.ar||r.area===ERF.ar))
+return erVis().filter(r=>(!q||srchHit(r,q))&&(!ERF.st||r.status===ERF.st)&&(!ERF.en||r.owner===ERF.en)&&(!ERF.ar||r.area===ERF.ar))
 .sort((a,b)=>(b.visit||'').localeCompare(a.visit||'')||b.id-a.id)}
 function ereports(){const adm=!ME().eng;ERSEL=new Set();
 const engs=[...new Set(erAll().map(r=>r.owner).filter(Boolean))].sort();
@@ -1663,6 +1667,159 @@ if(window.Notification&&Notification.permission==='default'){const ask=()=>{try{
     var h=document.querySelector('#m h2');
     if(h&&!ME().eng) h.insertAdjacentHTML('afterend','<div class="bar"><button class="bd" onclick="fixDupInv()">Fix duplicate invoices</button></div>');
   };
+})();
+</script>
+<script>
+/* ===== Tally-style keyboard access: Leads, Customers, Quotations, Proformas, Important =====
+   Forms : Enter = next field, Shift+Enter / Up = previous, Esc = back, Ctrl+S (or Ctrl+Enter) = save, Insert = add product
+   Lists : Up/Down = select row, Enter = edit, Insert = new, Del = delete, I = important, P = PDF, / = search
+   Mouse clicks work exactly as before. */
+(function(){
+  var KI=-1,KP=-1,lastH='',wasForm=false,lastRows=0;
+  var st=document.createElement('style');
+  st.textContent='.kbrow{outline:2px solid var(--bl);outline-offset:-2px}.kbrow td{background:rgba(47,107,255,.16)!important}#pl tr.kbrow td{background:rgba(47,107,255,.16)}.kbh{font-size:12px;color:var(--mu);margin:-8px 0 14px}.kbh b{background:var(--bd);border-radius:6px;padding:1px 6px;font-weight:700;color:var(--tx)}a[tabindex]:focus{outline:2px solid var(--bl);outline-offset:2px;border-radius:4px}';
+  document.head.appendChild(st);
+
+  function G(id){return document.getElementById(id)}
+  function vis(el){return el.offsetParent!==null&&!el.disabled&&el.type!=='hidden'}
+  function modal(){var mo=G('mo');return mo?mo.querySelector('.mb'):null}
+  function scope(){var m=modal();if(m)return m;return G('qnoi')?G('m'):null}
+  function fields(sc){return[].slice.call(sc.querySelectorAll('input,select')).filter(function(x){return vis(x)&&!/^(checkbox|radio|button|file|submit)$/.test(x.type)})}
+  function oc(b){return b.getAttribute('onclick')||''}
+  function primary(sc){
+    if(sc===G('m'))return sc.querySelector('button[onclick^="qsave()"]');
+    return sc.querySelector('button[onclick^="sav("]')||sc.querySelector('p button:not(.b2):not(.bd)')||sc.querySelector('button:not(.b2):not(.bd)');
+  }
+  function focusSel(n){n.focus();if(n.select&&/^(text|number|search|email|tel|url|)$/.test(n.type||'')){try{n.select()}catch(e){}}}
+  function move(t,d,sc){
+    var f=fields(sc),i=f.indexOf(t);if(i<0)return;
+    var n=f[i+d];
+    if(n){focusSel(n);if(n.scrollIntoView)n.scrollIntoView({block:'nearest'})}
+    else if(d>0){var b=primary(sc);if(b){b.focus();if(b.scrollIntoView)b.scrollIntoView({block:'nearest'})}}
+  }
+  function nameBtn(tr,re){var b=tr.querySelectorAll('button[onclick]');for(var i=0;i<b.length;i++)if(re.test(oc(b[i])))return b[i];return null}
+  var EDIT=/^\s*(edit|qedit|pfedit)\(/,IMP=/^\s*(limp|qimp)\(/,DEL=/^\s*(del|qdel|pfdel)\(/,PDF=/^\s*(prQ|prPF)\(/;
+  function listRows(){
+    return[].slice.call(document.querySelectorAll('#m tbody tr')).filter(function(tr){return tr.style.display!=='none'&&nameBtn(tr,EDIT)});
+  }
+  function paint(){
+    document.querySelectorAll('#m tr.kbrow').forEach(function(x){x.classList.remove('kbrow')});
+    if(KI<0)return;var r=listRows();if(!r.length){KI=-1;return}
+    if(KI>=r.length)KI=r.length-1;r[KI].classList.add('kbrow')
+  }
+  function selRow(d){
+    var r=listRows();if(!r.length)return;
+    KI=KI<0?(d>0?0:r.length-1):Math.max(0,Math.min(r.length-1,KI+d));
+    paint();var el=r[KI];if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'})
+  }
+  function pickRows(){return[].slice.call(document.querySelectorAll('#pl tr[onclick]'))}
+  function paintP(){
+    document.querySelectorAll('#pl tr.kbrow').forEach(function(x){x.classList.remove('kbrow')});
+    var r=pickRows();if(KP<0||!r.length)return;if(KP>=r.length)KP=r.length-1;
+    r[KP].classList.add('kbrow');r[KP].scrollIntoView({block:'nearest'})
+  }
+  function searchBox(){return G('q')||G('lsx')||G('iq')||G('cq')||G('erq')}
+  function isSearch(t){return t&&(t.id==='q'||t.id==='lsx'||t.id==='iq'||t.id==='cq'||t.id==='erq')}
+  function newBtn(){var b=document.querySelectorAll('#m .bar button');for(var i=0;i<b.length;i++)if(/^\s*\+/.test(b[i].textContent))return b[i];return null}
+
+  document.addEventListener('keydown',function(ev){
+    if(ev.isComposing||ev.defaultPrevented)return;
+    var k=ev.key,t=ev.target,tn=t.tagName||'',field=/^(INPUT|SELECT|TEXTAREA)$/.test(tn),
+        mo=G('mo'),m=modal(),sc=scope(),form=!!G('qnoi'),ctrl=ev.ctrlKey||ev.metaKey;
+
+    /* save: Ctrl+S / Ctrl+Enter */
+    if(ctrl&&!ev.altKey&&(k==='s'||k==='S'||k==='Enter')){
+      if(sc){var b=primary(sc);if(b&&!b.classList.contains('bd')){ev.preventDefault();if(field)t.blur();b.click()}}
+      return;
+    }
+    if(ctrl||ev.altKey)return;
+
+    /* Esc: close dialog / back from form */
+    if(k==='Escape'){
+      if(m){ev.preventDefault();mo.innerHTML='';return}
+      if(form){ev.preventDefault();ask('Discard changes and go back to the list?',function(){QBACK()});return}
+      return;
+    }
+
+    /* product picker */
+    if(m&&t.id==='ps2'){
+      if(k==='ArrowDown'||k==='ArrowUp'){ev.preventDefault();var n=pickRows().length;if(n){KP=KP<0?(k==='ArrowDown'?0:n-1):Math.max(0,Math.min(n-1,KP+(k==='ArrowDown'?1:-1)));paintP()}return}
+      if(k==='Enter'){ev.preventDefault();var r=pickRows();if(r.length)(r[KP>=0?KP:0]).click();return}
+      return;
+    }
+
+    /* dialogs and forms: Enter / arrows move between fields */
+    if(sc&&field&&tn!=='TEXTAREA'&&sc.contains(t)){
+      var f=fields(sc);
+      if(f.length>=2&&f.indexOf(t)>=0){
+        if(k==='Enter'){ev.preventDefault();move(t,ev.shiftKey?-1:1,sc);return}
+        if(!t.hasAttribute('list')&&tn==='INPUT'&&(t.type||'text')==='text'&&(k==='ArrowDown'||k==='ArrowUp')){ev.preventDefault();move(t,k==='ArrowDown'?1:-1,sc);return}
+      }
+    }
+    if(sc&&tn==='A'&&k==='Enter'&&t.hasAttribute('onclick')){ev.preventDefault();t.click();return}
+    if(form&&!m&&k==='Insert'){var ab=document.querySelector('#m button[onclick^="padd()"]');if(ab){ev.preventDefault();ab.click()}return}
+    if(sc)return;
+
+    /* list pages */
+    if(field){
+      if(!isSearch(t))return;
+      if(k==='ArrowDown'||k==='ArrowUp'){ev.preventDefault();selRow(k==='ArrowDown'?1:-1)}
+      else if(k==='Enter'){ev.preventDefault();var rr=listRows();if(!rr.length)return;if(KI<0){KI=0;paint()}else{var b2=nameBtn(rr[KI],EDIT);if(b2)b2.click()}}
+      else if(k==='Escape'){t.blur()}
+      return;
+    }
+    if(/^(BUTTON|A)$/.test(tn)&&k==='Enter')return;
+    var rows=listRows();
+    if(k==='ArrowDown'||k==='ArrowUp'){if(rows.length){ev.preventDefault();selRow(k==='ArrowDown'?1:-1)}return}
+    if(k==='/'){var s=searchBox();if(s){ev.preventDefault();focusSel(s)}return}
+    if(k==='Insert'){var nb=newBtn();if(nb){ev.preventDefault();nb.click()}return}
+    if(KI<0||!rows[KI])return;
+    var row=rows[KI],btn=null;
+    if(k==='Enter')btn=nameBtn(row,EDIT);
+    else if(k==='Delete')btn=nameBtn(row,DEL);
+    else if(k==='i'||k==='I')btn=nameBtn(row,IMP);
+    else if(k==='p'||k==='P')btn=nameBtn(row,PDF);
+    if(btn){ev.preventDefault();btn.click()}
+  },true);
+
+  document.addEventListener('input',function(ev){if(isSearch(ev.target)){KI=-1;paint()}});
+
+  /* hints, auto-focus, highlight upkeep */
+  function hint(id,html,after){
+    if(G(id)||!after)return;var d=document.createElement('div');d.id=id;d.className='kbh';d.innerHTML=html;after.insertAdjacentElement('afterend',d)
+  }
+  function tick(){
+    var h2=document.querySelector('#m h2'),ht=h2?h2.textContent:'';
+    if(ht!==lastH){lastH=ht;KI=-1}
+    var form=!!G('qnoi');
+    if(form){
+      if(!wasForm){wasForm=true;lastRows=0;var q=G('qnoi');if(q&&!modal())focusSel(q)}
+      var tb=document.querySelectorAll('#m table tbody tr'),n=tb.length;
+      if(n>lastRows&&lastRows>0&&!modal()){var inp=tb[n-1].querySelectorAll('input[type=number]')[0];if(inp)focusSel(inp)}
+      lastRows=n;
+      hint('kbh','<b>Enter</b> next field &nbsp; <b>Shift+Enter</b> back &nbsp; <b>Ins</b> add product &nbsp; <b>Ctrl+S</b> save &nbsp; <b>Esc</b> back to list',h2);
+      [].forEach.call(document.querySelectorAll('#m a[onclick^="ppick("]'),function(a){if(!a.hasAttribute('tabindex'))a.setAttribute('tabindex','0')});
+    }else{
+      wasForm=false;
+      if(listRows().length)hint('kbh','<b>↑ ↓</b> select &nbsp; <b>Enter</b> edit &nbsp; <b>Ins</b> new &nbsp; <b>Del</b> delete &nbsp; <b>I</b> important &nbsp; <b>P</b> PDF &nbsp; <b>/</b> search',h2);
+      paint();
+    }
+    var m=modal();
+    if(m&&!m.dataset.kb){
+      m.dataset.kb=1;KP=-1;
+      var h3=m.querySelector('h3'),tt=h3?h3.textContent:'';
+      if(/confirm/i.test(tt)){var y=m.querySelector('button.bd');if(y)y.focus()}
+      else if(m.querySelector('#ps2')){}
+      else{
+        var f=fields(m);
+        if(f.length){focusSel(f[0]);
+          if(f.length>1&&!m.querySelector('.kbm')){var p=document.createElement('p');p.className='k kbm';p.style.margin='6px 0 0';p.innerHTML='<b>Enter</b> next field &nbsp; <b>Ctrl+S</b> save &nbsp; <b>Esc</b> close';m.appendChild(p)}}
+      }
+    }
+  }
+  var mm=document.getElementById('m');
+  new MutationObserver(tick).observe(document.body,{childList:true,subtree:true});
+  tick();
 })();
 </script>
 </body></html>
