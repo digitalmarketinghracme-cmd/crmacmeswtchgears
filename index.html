@@ -234,7 +234,9 @@ const tag=s=>`<span class="tag ${e(s.split(' ')[0])}">${e(s)}</span>`;
 function ieNo(el){const v=el.value.trim();if(!v){toast('Invoice number cannot be empty');el.value=IE.no;return}if(S.invoices.some(x=>x.no==v&&x.id!=IE.id)){toast('Number '+v+' already exists');el.value=IE.no;return}IE.no=v}
 const pad=n=>String(n).padStart(3,'0');
 const srchTxt=r=>Object.values(r||{}).map(v=>v&&typeof v==='object'?JSON.stringify(Object.values(v)):v).join(' ').toLowerCase();
-const srchHit=(r,q)=>{const w=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return true;const t=srchTxt(r);return w.every(x=>t.includes(x))};
+const srchNrm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+const srchW=(t,w)=>{if(t.includes(w))return true;const n=srchNrm(w),ph=/^(\+?91|0)[\s-]*\d/.test(w);if(!n||(n===w&&!ph))return false;const nt=srchNrm(t);if(nt.includes(n))return true;const p=n.replace(/^(91|0)(?=\d{10}$)/,'');return p!==n&&nt.includes(p)};
+const srchHit=(r,q)=>{const w=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return true;const t=srchTxt(r);return w.every(x=>srchW(t,x))};
 /* Document numbers: AS/Q/001, AS/PF/001, AS/INV/001 - next number always continues from the highest existing (or edited) number */
 const NOPFX={q:'AS/Q/',pf:'AS/PF/',i:'AS/INV/'},NOLST={q:'quotes',pf:'proformas',i:'invoices'};
 function nxtPeek(k){const pf=NOPFX[k],seq=S.seq||(S.seq={});if(k==='q'){if(!seq.qfix){seq.q=25;seq.qfix=1}return +seq.q||25}let m=+seq[k]||0;(S[NOLST[k]]||[]).forEach(x=>{const s=String((x&&x.no)||'').trim().toUpperCase();if(s.startsWith(pf)&&/^\d+$/.test(s.slice(pf.length))){const n=+s.slice(pf.length);if(n>m)m=n}});if(k==='q'&&m<25)m=25;return m}
@@ -1504,7 +1506,7 @@ function lsExtra(key,tr){
  const r=(S[key]||[]).find(x=>x.id==m[1]);if(!r)return'';
  const c=cust(r.cid)||{};
  return [c.name,c.mobile,c.email,c.gstin,c.contact,c.area,c.state,r.ref,r.remarks,r.owner,r.status,
-  (r.items||[]).map(i=>[i.desc,i.code,i.hsn,i.brand].join(' ')).join(' ')].join(' ').toLowerCase()}
+  (r.items||[]).map(i=>[i.desc,i.code,i.hsn,i.brand].join(' ')).join(' '),r.no,r.src,r.dest,r.oref,Object.values(r.bo||{}).join(' ')].join(' ').toLowerCase()}
 function lsFilter(key){
  const inp=document.getElementById('lsx');if(!inp)return;
  LSQ[key]=inp.value;
@@ -1513,7 +1515,7 @@ function lsFilter(key){
   const td=tr.children;if(td.length<4)return;t++;
   if(tr.dataset.x===undefined)tr.dataset.x=lsExtra(key,tr);
   const txt=([...td].slice(0,-1).map(x=>x.textContent).join(' ')+' '+tr.dataset.x).toLowerCase();
-  const ok=ws.every(w=>txt.includes(w));tr.style.display=ok?'':'none';if(ok)n++});
+  const ok=ws.every(w=>srchW(txt,w));tr.style.display=ok?'':'none';if(ok)n++});
  const c=document.getElementById('lsc');if(c)c.textContent=ws.length?n+' of '+t+' match':t+' record(s)'}
 function addListSearch(key){
  const m=document.getElementById('m'),bar=m.querySelector('.bar'),tw=m.querySelector('.tw');
