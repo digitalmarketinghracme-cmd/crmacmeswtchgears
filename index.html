@@ -765,7 +765,7 @@ return `<div class="erow c" style="padding:14px;margin-bottom:12px;position:rela
 <div><label>Product name</label><input class="er_product" value="${e(r.product||'')}"></div>
 <div><label>Product status</label><select class="er_status">${ERST.map(s=>`<option ${s===(r.status||'New Enquiry')?'selected':''}>${s}</option>`).join('')}</select></div>
 <div class="w"><label>Remarks</label><textarea class="er_remarks" rows="2" style="width:100%">${e(r.remarks||'')}</textarea></div>
-<div class="w"><label>Photos <span class="k">(only photos with GPS location are accepted)</span></label><input type="file" class="er_pf" accept="image/*" multiple onchange="erpPick(this)"><div class="er_pv" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px"></div></div>
+<div class="w"><label>Photos <span class="k">(up to 10 photos – GPS location is optional)</span></label><input type="file" class="er_pf" accept="image/*" multiple onchange="erpPick(this)"><div class="er_pv" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px"></div></div>
 </div>${multi?`<button class="bd" style="margin-top:8px" onclick="erDropRow(this)">Remove this row</button>`:''}</div>`}
 function erAddRow(){const box=$('#er_rows');box.insertAdjacentHTML('beforeend',erRowHTML({},0,true));box.lastElementChild.querySelector('.er_company').focus()}
 function erDropRow(b){const box=$('#er_rows');if(box.children.length<2){toast('At least one row is needed');return}b.closest('.erow').remove()}
@@ -806,7 +806,7 @@ function erBulk(){const ids=[...ERSEL].filter(i=>erOwn(erAll().find(x=>x.id==i))
 ask('Remove <b>'+ids.length+'</b> selected report(s)? This cannot be undone.',()=>{const ok=new Set(ids.filter(i=>erOwn(erAll().find(x=>x.id==i))));erAll().filter(x=>ok.has(x.id)).forEach(erpPurge);S.ereports=erAll().filter(x=>!ok.has(x.id));sv();toast(ok.size+' report(s) removed');ereports()})}
 DATA.ereports=()=>['Engineers Report',['Engineer','Customer company','Area','Product','Status','Visit date','Remarks'],erFiltered().map(r=>[r.owner,r.company,arx(r.area),r.product,r.status,fd(r.visit),r.remarks||''])];
 function erExport(kind){if(ME().eng){toast('Only admins can export reports');return}if(!erFiltered().length){toast('No reports to export');return}ex(kind,'ereports')}
-/* ===== ENGINEERS REPORT PHOTOS: only geo-tagged (GPS) photos are accepted; files live in Supabase Storage bucket "ereport-photos"; the report keeps only small metadata ===== */
+/* ===== ENGINEERS REPORT PHOTOS: any photo is accepted (GPS kept as metadata when present); files live in Supabase Storage bucket "ereport-photos"; the report keeps only small metadata ===== */
 const ERP=(()=>{const B='/storage/v1/object/ereport-photos/';
 const hd=async x=>{const t=await sbToken();if(!t)throw new Error('Session expired. Please sign in again.');return{apikey:SB_KEY,Authorization:'Bearer '+t,...(x||{})}};
 return{put:async(name,blob)=>{const r=await fetch(SB_URL+B+encodeURIComponent(name),{method:'POST',headers:await hd({'Content-Type':'image/jpeg'}),body:blob});
@@ -843,25 +843,26 @@ return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('could no
 function erpInit(row,saved){if(!row)return;row._ph=(saved||[]).map(p=>({...p}));row._del=[];erpDraw(row)}
 async function erpPick(inp){const row=inp.closest('.erow');if(!row)return;row._ph=row._ph||[];const files=[...inp.files];inp.value='';const bad=[];let full=false;
 for(const f of files){if(row._ph.length>=ERPMAX){full=true;break}
-const g=await erpGPS(f);if(!g){bad.push(f.name||'photo');continue}
+const g=(await erpGPS(f))||{lat:null,lon:null,taken:''};
 try{const b=await erpShrink(f);row._ph.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),lat:g.lat,lon:g.lon,taken:g.taken,name:f.name||'',by:ME().u,at:Date.now(),blob:b,url:URL.createObjectURL(b),isNew:1})}catch(x){bad.push(f.name||'photo')}}
 erpDraw(row);
-if(bad.length)toast(bad.length+' photo(s) not added – no GPS location in the photo (turn on Location for the camera and take it again)');else if(full)toast('Maximum '+ERPMAX+' photos per report')}
+if(bad.length)toast(bad.length+' photo(s) could not be read – please use a normal JPG or PNG photo');else if(full)toast('Maximum '+ERPMAX+' photos per report')}
+const erpHas=p=>p&&p.lat!=null&&p.lat!==''&&isFinite(+p.lat)&&isFinite(+p.lon);
 function erpDraw(row){const box=row.querySelector('.er_pv');if(!box)return;const ph=row._ph||[];
-box.innerHTML=ph.map((p,i)=>`<div style="position:relative;width:92px"><img data-pid="${p.id}" ${p.url?`src="${p.url}"`:''} style="width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:#0001"><button type="button" class="bd" style="position:absolute;top:2px;right:2px;padding:0 6px;line-height:20px" title="Remove photo" onclick="erpRm(this,${i})">✕</button><div class="k" style="font-size:10px;line-height:1.3">📍 ${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</div></div>`).join('');
+box.innerHTML=ph.map((p,i)=>`<div style="position:relative;width:92px"><img data-pid="${p.id}" ${p.url?`src="${p.url}"`:''} style="width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:#0001"><button type="button" class="bd" style="position:absolute;top:2px;right:2px;padding:0 6px;line-height:20px" title="Remove photo" onclick="erpRm(this,${i})">✕</button><div class="k" style="font-size:10px;line-height:1.3">${erpHas(p)?'📍 '+(+p.lat).toFixed(4)+', '+(+p.lon).toFixed(4):''}</div></div>`).join('');
 ph.forEach(p=>{if(!p.url)erpUrl(p.id).then(u=>{if(u){p.url=u;const im=box.querySelector('img[data-pid="'+p.id+'"]');if(im)im.src=u}})})}
 function erpRm(b,i){const row=b.closest('.erow');if(!row||!row._ph)return;const p=row._ph[i];if(!p)return;if(!p.isNew){row._del=row._del||[];row._del.push(p.id)}else if(p.url)URL.revokeObjectURL(p.url);row._ph.splice(i,1);erpDraw(row)}
 async function erpUpload(els,rows){const up=[];
 try{for(let i=0;i<els.length;i++){const ph=els[i]._ph||[];
 for(const p of ph){if(p.isNew){await ERP.put(p.id+'.jpg',p.blob);up.push(p.id)}}
-rows[i].photos=ph.map(p=>({id:p.id,lat:+p.lat,lon:+p.lon,taken:p.taken||'',name:p.name||'',by:p.by||ME().u,at:p.at||Date.now()}))}}
+rows[i].photos=ph.map(p=>({id:p.id,lat:erpHas(p)?+p.lat:null,lon:erpHas(p)?+p.lon:null,taken:p.taken||'',name:p.name||'',by:p.by||ME().u,at:p.at||Date.now()}))}}
 catch(x){up.forEach(id=>ERP.del(id+'.jpg'));throw x}
 els.forEach(el=>(el._ph||[]).forEach(p=>{p.isNew=0}))}
-const erpCell=r=>{const n=(r.photos||[]).length;return n?`<button class="b2" onclick="erpView(${r.id})" title="View geo-tagged photos">📷 ${n}</button>`:'<span class="k">–</span>'};
+const erpCell=r=>{const n=(r.photos||[]).length;return n?`<button class="b2" onclick="erpView(${r.id})" title="View photos">📷 ${n}</button>`:'<span class="k">–</span>'};
 function erpView(id){const r=erAll().find(x=>x.id==id);if(!r||(ME().eng&&!erOwn(r)))return;const ps=r.photos||[];
 $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:780px"><h3>Photos – ${e(r.company)} <span class="k">(${fd(r.visit)} · ${e(r.owner)})</span></h3>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${ps.map(p=>`<div><a data-pid="${p.id}" style="display:block"><img data-pid="${p.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--bd);background:#0001"></a>
-<div class="k" style="margin-top:4px;line-height:1.5">📍 ${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)} · <a href="https://www.google.com/maps?q=${+p.lat},${+p.lon}" target="_blank" rel="noopener">Open map</a>${p.taken?'<br>Taken: '+e(p.taken):''}<br>Added by ${e(p.by||r.owner)}</div></div>`).join('')}</div>
+<div class="k" style="margin-top:4px;line-height:1.5">${erpHas(p)?'📍 '+(+p.lat).toFixed(5)+', '+(+p.lon).toFixed(5)+' · <a href="https://www.google.com/maps?q='+(+p.lat)+','+(+p.lon)+'" target="_blank" rel="noopener">Open map</a>':'<span>No location</span>'}${p.taken?'<br>Taken: '+e(p.taken):''}<br>Added by ${e(p.by||r.owner)}</div></div>`).join('')}</div>
 <p><button class="b2" onclick="$('#mo').innerHTML=''">Close</button></p></div></div>`;
 ps.forEach(p=>erpUrl(p.id).then(u=>{const im=document.querySelector('#mo img[data-pid="'+p.id+'"]');if(!im)return;if(u){im.src=u;const a=im.closest('a');a.href=u;a.target='_blank';a.rel='noopener'}else im.alt='Photo not found'}))}
 V.ereports=ereports;
