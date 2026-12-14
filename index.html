@@ -747,11 +747,11 @@ ${adm?`<select id="eren" style="max-width:200px" onchange="ERF.en=this.value;erR
 <button onclick="erEdit(0)">+ Add report</button>
 ${adm?`<button class="b2" onclick="erExport('xlsx')">Excel</button><button class="b2" onclick="erExport('pdf')">PDF</button>`:''}
 <button class="bd" id="erbulk" onclick="erBulk()" style="display:none">Remove selected</button></div>
-<div class="c tw"><table><thead><tr><th style="width:30px"><input type="checkbox" id="erall" style="width:auto" onchange="erSelAll(this.checked)"></th><th>Engineer</th><th>Customer company</th><th>Area</th><th>Product</th><th>Status</th><th>Visit date</th><th>Remarks</th><th></th></tr></thead><tbody id="ert"></tbody></table></div><p class="k" id="erk"></p>`;
+<div class="c tw"><table><thead><tr><th style="width:30px"><input type="checkbox" id="erall" style="width:auto" onchange="erSelAll(this.checked)"></th><th>Engineer</th><th>Customer company</th><th>Area</th><th>Product</th><th>Status</th><th>Visit date</th><th>Remarks</th><th>Photos</th><th></th></tr></thead><tbody id="ert"></tbody></table></div><p class="k" id="erk"></p>`;
 erRows()}
 function erRows(){const all=erFiltered(),vis=erVis();
 $('#erc').innerHTML=`<div class="g">${ERST.map(s=>`<div class="c" style="cursor:pointer;${ERF.st===s?'outline:2px solid '+ERCOL[s]:''}" onclick="ERF.st=ERF.st==='${s}'?'':'${s}';ereports()"><div class="k">${s}</div><div class="v">${vis.filter(r=>r.status===s).length}</div></div>`).join('')}</div>`;
-$('#ert').innerHTML=all.map(r=>`<tr><td><input type="checkbox" style="width:auto" ${ERSEL.has(r.id)?'checked':''} onchange="erSel(${r.id},this.checked)"></td><td>${e(r.owner)}</td><td>${e(r.company)}</td><td>${e(arx(r.area))}</td><td>${e(r.product)}</td><td>${erTag(r.status)}</td><td>${fd(r.visit)}</td><td style="white-space:normal;min-width:160px">${e(r.remarks)}</td><td class="r">${erOwn(r)?`<button class="b2" onclick="erEdit(${r.id})">Edit</button> <button class="bd" onclick="erDel(${r.id})">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9">No reports yet. Use “+ Add report” to create one.</td></tr>';
+$('#ert').innerHTML=all.map(r=>`<tr><td><input type="checkbox" style="width:auto" ${ERSEL.has(r.id)?'checked':''} onchange="erSel(${r.id},this.checked)"></td><td>${e(r.owner)}</td><td>${e(r.company)}</td><td>${e(arx(r.area))}</td><td>${e(r.product)}</td><td>${erTag(r.status)}</td><td>${fd(r.visit)}</td><td style="white-space:normal;min-width:160px">${e(r.remarks)}</td><td>${erpCell(r)}</td><td class="r">${erOwn(r)?`<button class="b2" onclick="erEdit(${r.id})">Edit</button> <button class="bd" onclick="erDel(${r.id})">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10">No reports yet. Use “+ Add report” to create one.</td></tr>';
 $('#erk').textContent=all.length+' report(s)'+(ME().eng?' – you can see and manage only your own reports.':'');
 erSelUI()}
 function erSel(id,on){on?ERSEL.add(id):ERSEL.delete(id);erSelUI()}
@@ -765,6 +765,7 @@ return `<div class="erow c" style="padding:14px;margin-bottom:12px;position:rela
 <div><label>Product name</label><input class="er_product" value="${e(r.product||'')}"></div>
 <div><label>Product status</label><select class="er_status">${ERST.map(s=>`<option ${s===(r.status||'New Enquiry')?'selected':''}>${s}</option>`).join('')}</select></div>
 <div class="w"><label>Remarks</label><textarea class="er_remarks" rows="2" style="width:100%">${e(r.remarks||'')}</textarea></div>
+<div class="w"><label>Photos <span class="k">(only photos with GPS location are accepted)</span></label><input type="file" class="er_pf" accept="image/*" multiple onchange="erpPick(this)"><div class="er_pv" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px"></div></div>
 </div>${multi?`<button class="bd" style="margin-top:8px" onclick="erDropRow(this)">Remove this row</button>`:''}</div>`}
 function erAddRow(){const box=$('#er_rows');box.insertAdjacentHTML('beforeend',erRowHTML({},0,true));box.lastElementChild.querySelector('.er_company').focus()}
 function erDropRow(b){const box=$('#er_rows');if(box.children.length<2){toast('At least one row is needed');return}b.closest('.erow').remove()}
@@ -781,25 +782,88 @@ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:720px"><h3>
 </div>
 <div id="er_rows">${erRowHTML(r,0,false)}</div>
 ${id?'':'<p><button class="b2" onclick="erAddRow()">+ Add another report</button></p>'}
-<p><button onclick="erSave(${id||0})">${id?'Save':'Save all reports'}</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
-function erSave(id){const visit=($('#er_visit').value||'').trim();
+<p><button onclick="erSave(${id||0})">${id?'Save':'Save all reports'}</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`;erpInit(document.querySelector('#er_rows .erow'),r.photos)}
+async function erSave(id){const visit=($('#er_visit').value||'').trim();
 if(!visit){toast('Select the visit date');return}
 const rows=[...document.querySelectorAll('#er_rows .erow')].map(el=>{const g=k=>(el.querySelector('.er_'+k).value||'').trim();
 return{company:g('company'),area:(g('area')||'Not set'),product:g('product'),status:ERST.includes(g('status'))?g('status'):'New Enquiry',visit,remarks:g('remarks')}});
 for(let i=0;i<rows.length;i++){if(!rows[i].company){toast('Row '+(i+1)+': enter the customer company name');return}
 if(!rows[i].product){toast('Row '+(i+1)+': enter the product name');return}}
+if(id&&!erOwn(erAll().find(x=>x.id==id))){toast('You can only edit your own reports');return}
+const els=[...document.querySelectorAll('#er_rows .erow')],dels=els.flatMap(x=>x._del||[]),bs=[...document.querySelectorAll('#mo button')];
+if(els.some(x=>(x._ph||[]).some(p=>p.isNew)))toast('Uploading photos… please wait');
+bs.forEach(b=>b.disabled=true);
+try{await erpUpload(els,rows)}catch(x){bs.forEach(b=>b.disabled=false);toast('Photo upload failed: '+x.message);return}
 const now=new Date().toISOString();
 if(id){const r=erAll().find(x=>x.id==id);if(!erOwn(r)){toast('You can only edit your own reports');return}
 const o=rows[0];o.upd=now;delete r.phone;Object.assign(r,o);if(!ME().eng){const w=($('#er_owner').value||'').trim();if(w)r.owner=w}}
 else{const owner=ME().eng?ME().u:(($('#er_owner').value||'').trim()||ME().u);if(!owner){toast('Sign in again');return}
 rows.forEach(o=>{o.upd=now;o.owner=owner;o.id=S.seq.er=(S.seq.er||0)+1;o.by=ME().u;erAll().push(o)})}
-sv();$('#mo').innerHTML='';toast(id?'Report updated':rows.length+' report(s) added');ereports()}
+sv();dels.forEach(i=>ERP.del(i+'.jpg'));$('#mo').innerHTML='';toast(id?'Report updated':rows.length+' report(s) added');ereports()}
 function erDel(id){const r=erAll().find(x=>x.id==id);if(!erOwn(r)){toast('You can only delete your own reports');return}
-ask('Delete the report for <b>'+e(r.company)+'</b> ('+fd(r.visit)+')? This cannot be undone.',()=>{if(!erOwn(r))return;S.ereports=erAll().filter(x=>x.id!=id);sv();toast('Report deleted');ereports()})}
+ask('Delete the report for <b>'+e(r.company)+'</b> ('+fd(r.visit)+')? This cannot be undone.',()=>{if(!erOwn(r))return;erpPurge(r);S.ereports=erAll().filter(x=>x.id!=id);sv();toast('Report deleted');ereports()})}
 function erBulk(){const ids=[...ERSEL].filter(i=>erOwn(erAll().find(x=>x.id==i)));if(!ids.length)return;
-ask('Remove <b>'+ids.length+'</b> selected report(s)? This cannot be undone.',()=>{const ok=new Set(ids.filter(i=>erOwn(erAll().find(x=>x.id==i))));S.ereports=erAll().filter(x=>!ok.has(x.id));sv();toast(ok.size+' report(s) removed');ereports()})}
+ask('Remove <b>'+ids.length+'</b> selected report(s)? This cannot be undone.',()=>{const ok=new Set(ids.filter(i=>erOwn(erAll().find(x=>x.id==i))));erAll().filter(x=>ok.has(x.id)).forEach(erpPurge);S.ereports=erAll().filter(x=>!ok.has(x.id));sv();toast(ok.size+' report(s) removed');ereports()})}
 DATA.ereports=()=>['Engineers Report',['Engineer','Customer company','Area','Product','Status','Visit date','Remarks'],erFiltered().map(r=>[r.owner,r.company,arx(r.area),r.product,r.status,fd(r.visit),r.remarks||''])];
 function erExport(kind){if(ME().eng){toast('Only admins can export reports');return}if(!erFiltered().length){toast('No reports to export');return}ex(kind,'ereports')}
+/* ===== ENGINEERS REPORT PHOTOS: only geo-tagged (GPS) photos are accepted; files live in Supabase Storage bucket "ereport-photos"; the report keeps only small metadata ===== */
+const ERP=(()=>{const B='/storage/v1/object/ereport-photos/';
+const hd=async x=>{const t=await sbToken();if(!t)throw new Error('Session expired. Please sign in again.');return{apikey:SB_KEY,Authorization:'Bearer '+t,...(x||{})}};
+return{put:async(name,blob)=>{const r=await fetch(SB_URL+B+encodeURIComponent(name),{method:'POST',headers:await hd({'Content-Type':'image/jpeg'}),body:blob});
+ if(!r.ok){let x='';try{x=(await r.json()).message||''}catch(z){}throw new Error(/bucket not found/i.test(x)?'photo storage is not set up yet – ask the admin to run the photo storage SQL in Supabase':(x||('status '+r.status)))}},
+get:async name=>{const r=await fetch(SB_URL+B+encodeURIComponent(name),{headers:await hd()});return r.ok?await r.blob():null},
+del:async name=>{try{await fetch(SB_URL+B+encodeURIComponent(name),{method:'DELETE',headers:await hd()})}catch(x){}}}})();
+const ERPU={},ERPMAX=10;
+const erpUrl=async id=>{if(ERPU[id])return ERPU[id];const b=await ERP.get(id+'.jpg').catch(()=>null);return b?(ERPU[id]=URL.createObjectURL(b)):null};
+const erpPurge=r=>((r&&r.photos)||[]).forEach(p=>ERP.del(p.id+'.jpg'));
+/* read GPS (and shot time) from the JPEG's EXIF; returns null when the photo carries no location */
+function erpTiff(v,t){const le=v.getUint16(t)===0x4949;const u16=p=>v.getUint16(p,le),u32=p=>v.getUint32(p,le);
+if(u16(t+2)!==42)return null;
+const ifd=p=>{const n=u16(p),o={};for(let i=0;i<n&&i<256;i++){const q=p+2+i*12;o[u16(q)]={t:u16(q+2),c:u32(q+4),v:q+8}}return o};
+const i0=ifd(t+u32(t+4)),gp=i0[0x8825]&&ifd(t+u32(i0[0x8825].v));
+if(!gp||!gp[1]||!gp[2]||!gp[3]||!gp[4])return null;
+const rat=x=>{if(x.t!==5||x.c<3)return null;const p=t+u32(x.v),a=[];for(let i=0;i<3;i++){const d=u32(p+i*8+4);a.push(d?u32(p+i*8)/d:0)}return a};
+const ch=x=>String.fromCharCode(v.getUint8(x.v)).toUpperCase();
+const la=rat(gp[2]),lo=rat(gp[4]);if(!la||!lo)return null;
+let lat=la[0]+la[1]/60+la[2]/3600,lon=lo[0]+lo[1]/60+lo[2]/3600;
+if(ch(gp[1])==='S')lat=-lat;if(ch(gp[3])==='W')lon=-lon;
+if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(Math.abs(lat)<1e-6&&Math.abs(lon)<1e-6))return null;
+let taken='';try{const ex=i0[0x8769]&&ifd(t+u32(i0[0x8769].v)),d=ex&&ex[0x9003];if(d&&d.c>=19){const p=t+u32(d.v);let s='';for(let i=0;i<19;i++)s+=String.fromCharCode(v.getUint8(p+i));taken=s.replace(/^(\d{4}):(\d\d):(\d\d)/,'$1-$2-$3').slice(0,16)}}catch(x){}
+return{lat:+lat.toFixed(6),lon:+lon.toFixed(6),taken}}
+function erpExif(buf){try{const v=new DataView(buf);if(v.byteLength<12||v.getUint16(0)!==0xFFD8)return null;
+let o=2;while(o+4<=v.byteLength){if(v.getUint8(o)!==0xFF)return null;const m=v.getUint8(o+1);
+if(m===0xFF){o++;continue}if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){o+=2;continue}if(m===0xDA||m===0xD9)return null;
+const len=v.getUint16(o+2);if(m===0xE1&&v.getUint32(o+4)===0x45786966&&v.getUint16(o+8)===0)return erpTiff(v,o+10);o+=2+len}}catch(x){}return null}
+async function erpGPS(f){if(!/jpe?g/i.test((f.type||'')+' '+(f.name||'')))return null;try{return erpExif(await f.slice(0,262144).arrayBuffer())}catch(x){return null}}
+/* shrink for storage (location is kept as metadata, so the EXIF is not needed in the stored copy) */
+async function erpShrink(f){const u=URL.createObjectURL(f);try{const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('unreadable image'));i.src=u});
+const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('could not compress')),'image/jpeg',.75))}finally{URL.revokeObjectURL(u)}}
+function erpInit(row,saved){if(!row)return;row._ph=(saved||[]).map(p=>({...p}));row._del=[];erpDraw(row)}
+async function erpPick(inp){const row=inp.closest('.erow');if(!row)return;row._ph=row._ph||[];const files=[...inp.files];inp.value='';const bad=[];let full=false;
+for(const f of files){if(row._ph.length>=ERPMAX){full=true;break}
+const g=await erpGPS(f);if(!g){bad.push(f.name||'photo');continue}
+try{const b=await erpShrink(f);row._ph.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),lat:g.lat,lon:g.lon,taken:g.taken,name:f.name||'',by:ME().u,at:Date.now(),blob:b,url:URL.createObjectURL(b),isNew:1})}catch(x){bad.push(f.name||'photo')}}
+erpDraw(row);
+if(bad.length)toast(bad.length+' photo(s) not added – no GPS location in the photo (turn on Location for the camera and take it again)');else if(full)toast('Maximum '+ERPMAX+' photos per report')}
+function erpDraw(row){const box=row.querySelector('.er_pv');if(!box)return;const ph=row._ph||[];
+box.innerHTML=ph.map((p,i)=>`<div style="position:relative;width:92px"><img data-pid="${p.id}" ${p.url?`src="${p.url}"`:''} style="width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:#0001"><button type="button" class="bd" style="position:absolute;top:2px;right:2px;padding:0 6px;line-height:20px" title="Remove photo" onclick="erpRm(this,${i})">✕</button><div class="k" style="font-size:10px;line-height:1.3">📍 ${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</div></div>`).join('');
+ph.forEach(p=>{if(!p.url)erpUrl(p.id).then(u=>{if(u){p.url=u;const im=box.querySelector('img[data-pid="'+p.id+'"]');if(im)im.src=u}})})}
+function erpRm(b,i){const row=b.closest('.erow');if(!row||!row._ph)return;const p=row._ph[i];if(!p)return;if(!p.isNew){row._del=row._del||[];row._del.push(p.id)}else if(p.url)URL.revokeObjectURL(p.url);row._ph.splice(i,1);erpDraw(row)}
+async function erpUpload(els,rows){const up=[];
+try{for(let i=0;i<els.length;i++){const ph=els[i]._ph||[];
+for(const p of ph){if(p.isNew){await ERP.put(p.id+'.jpg',p.blob);up.push(p.id)}}
+rows[i].photos=ph.map(p=>({id:p.id,lat:+p.lat,lon:+p.lon,taken:p.taken||'',name:p.name||'',by:p.by||ME().u,at:p.at||Date.now()}))}}
+catch(x){up.forEach(id=>ERP.del(id+'.jpg'));throw x}
+els.forEach(el=>(el._ph||[]).forEach(p=>{p.isNew=0}))}
+const erpCell=r=>{const n=(r.photos||[]).length;return n?`<button class="b2" onclick="erpView(${r.id})" title="View geo-tagged photos">📷 ${n}</button>`:'<span class="k">–</span>'};
+function erpView(id){const r=erAll().find(x=>x.id==id);if(!r||(ME().eng&&!erOwn(r)))return;const ps=r.photos||[];
+$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:780px"><h3>Photos – ${e(r.company)} <span class="k">(${fd(r.visit)} · ${e(r.owner)})</span></h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${ps.map(p=>`<div><a data-pid="${p.id}" style="display:block"><img data-pid="${p.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--bd);background:#0001"></a>
+<div class="k" style="margin-top:4px;line-height:1.5">📍 ${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)} · <a href="https://www.google.com/maps?q=${+p.lat},${+p.lon}" target="_blank" rel="noopener">Open map</a>${p.taken?'<br>Taken: '+e(p.taken):''}<br>Added by ${e(p.by||r.owner)}</div></div>`).join('')}</div>
+<p><button class="b2" onclick="$('#mo').innerHTML=''">Close</button></p></div></div>`;
+ps.forEach(p=>erpUrl(p.id).then(u=>{const im=document.querySelector('#mo img[data-pid="'+p.id+'"]');if(!im)return;if(u){im.src=u;const a=im.closest('a');a.href=u;a.target='_blank';a.rel='noopener'}else im.alt='Photo not found'}))}
 V.ereports=ereports;
 (()=>{const q=document.querySelector('#nav a[data-k=quotes]');if(q&&!document.querySelector('#nav a[data-k=ereports]'))q.insertAdjacentHTML('afterend','<a data-k="ereports" onclick="go(\'ereports\')"> Engineers Report</a>')})();
 
