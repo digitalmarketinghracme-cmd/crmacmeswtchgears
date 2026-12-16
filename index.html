@@ -1930,4 +1930,107 @@ if(window.Notification&&Notification.permission==='default'){const ask=()=>{try{
   tick();
 })();
 </script>
+<script>
+/* ===== ENGINEER ATTENDANCE ===== */
+(()=>{
+const ist=d=>new Date(d||Date.now()).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'–';
+const hrs=r=>{if(!r||!r.check_out)return'–';const m=Math.floor((new Date(r.check_out)-new Date(r.check_in))/60000);return Math.floor(m/60)+'h '+m%60+'m'};
+let day='',rows=[],busy=false;
+ENGOK.push('attend');
+document.querySelector('#nav a[data-k=leads]').insertAdjacentHTML('beforebegin','<a data-k="attend" onclick="go(\'attend\')">🕘 Attendance</a>');
+async function draw(){
+ const adm=!ME().eng,today=ist();if(!day)day=today;
+ $('#m').innerHTML='<h2>Attendance</h2><p class="k">Loading…</p>';
+ try{rows=await sbRest('crm_attendance?select=*&day=eq.'+(adm?day:today)+(adm?'':'&user_id=eq.'+CU.id))}
+ catch(x){if(cur==='attend')$('#m').innerHTML='<h2>Attendance</h2><div class="c"><p><b>Attendance could not load.</b></p><p>'+(/crm_attendance/i.test(x.message)?'Database table not found. Run attendance_setup.sql once in Supabase SQL Editor, then open this page again.':e(x.message))+'</p></div>';return}
+ if(cur!=='attend')return;
+ if(!adm){const r=rows[0];
+  $('#m').innerHTML=`<h2>Attendance – ${fd(today)}</h2><div class="c"><p>Check in: <b>${tm(r&&r.check_in)}</b></p><p>Check out: <b>${tm(r&&r.check_out)}</b></p>${!r?'<button onclick="attIn()">Check in</button>':!r.check_out?'<button onclick="attOut()">Check out</button>':'<p>Today is complete. Total: '+hrs(r)+'</p>'}</div>`;return}
+ const list=USERS.filter(u=>u.r==='Engineer').map(u=>[u.u,rows.find(r=>r.user_id===u.id)]);
+ const present=list.filter(x=>x[1]).length;
+ $('#m').innerHTML=`<h2>Engineer attendance</h2><div class="bar"><input type="date" value="${day}" max="${today}" onchange="attDay(this.value)"><button class="b2" onclick="attDay('')">Refresh today</button><button class="b2" onclick="attCsv()">Download CSV</button></div>${list.length?'':'<div class="c">No login accounts have the Engineer role. Ask engineers to sign up, or set their role to Engineer in Settings.</div>'}<p>Present: <b>${present}</b> | Not checked in: <b>${list.length-present}</b></p><div class="c tw"><table><thead><tr><th>Engineer</th><th>Check in</th><th>Check out</th><th>Hours</th><th>Status</th></tr></thead><tbody>${list.map(([n,r])=>`<tr><td>${e(n)}</td><td>${tm(r&&r.check_in)}</td><td>${tm(r&&r.check_out)}</td><td>${hrs(r)}</td><td>${!r?'Not checked in':r.check_out?'Completed':day===today?'Working':'No check out'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function send(path,o){if(busy)return;busy=true;try{await sbRest(path,{...o,headers:{Prefer:'return=minimal'}});toast('Saved')}catch(x){toast(x.message)}busy=false;go('attend')}
+window.attIn=()=>send('crm_attendance',{method:'POST',body:'{}'});
+window.attOut=()=>ask('Check out now? This cannot be changed later.',()=>send('crm_attendance?user_id=eq.'+CU.id+'&day=eq.'+ist(),{method:'PATCH',body:JSON.stringify({check_out:new Date().toISOString()})}));
+window.attDay=d=>{day=d||ist();draw()};
+window.attCsv=()=>{const out=[['Date','Engineer','Check in','Check out','Hours'],...USERS.filter(u=>u.r==='Engineer').map(u=>{const r=rows.find(r=>r.user_id===u.id);return[day,u.u,tm(r&&r.check_in),tm(r&&r.check_out),hrs(r)]})];savef('attendance-'+day+'.csv',out.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'))};
+V.attend=draw;
+})();
+</script>
+<script>
+/* ===== HR SECTION ===== */
+(()=>{
+const nav=document.getElementById('nav');
+const ist=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'–';
+const mins=r=>r.check_out?Math.floor((new Date(r.check_out)-new Date(r.check_in))/60000):0;
+const hm=m=>Math.floor(m/60)+'h '+m%60+'m';
+let mon='',rows=[];
+nav.insertAdjacentHTML('beforeend','<div id="hrh" role="button" tabindex="0" style="cursor:pointer;margin:8px 0 4px;padding:9px 10px;font-weight:700">👥 HR ▸</div><a data-k="attrep" onclick="go(\'attrep\')">📊 Attendance Report</a>');
+const rep=nav.querySelector('a[data-k=attrep]');
+['attend','attrep','ereports','employees'].forEach(k=>{const a=k==='attrep'?rep:nav.querySelector('a[data-k='+k+']');if(a)nav.appendChild(a)});
+async function draw(){
+ if(ME().eng){go('attend');return}
+ if(!mon)mon=ist().slice(0,7);
+ const [y,m]=mon.split('-').map(Number),last=new Date(y,m,0).getDate();
+ $('#m').innerHTML='<h2>Attendance report</h2><p class="k">Loading…</p>';
+ try{rows=await sbRest(`crm_attendance?select=*&day=gte.${mon}-01&day=lte.${mon}-${last}&order=day,username`)}
+ catch(x){if(cur==='attrep')$('#m').innerHTML='<h2>Attendance report</h2><p>Could not load: '+e(x.message)+'</p>';return}
+ if(cur!=='attrep')return;
+ const body=USERS.filter(u=>u.r==='Engineer').map(u=>{const r=rows.filter(x=>x.user_id===u.id),t=r.reduce((a,x)=>a+mins(x),0),done=r.filter(x=>x.check_out).length;
+  return`<tr><td>${e(u.u)}</td><td>${r.length}</td><td>${hm(t)}</td><td>${done?hm(Math.round(t/done)):'–'}</td><td>${r.filter(x=>!x.check_out&&x.day<ist()).length}</td></tr>`}).join('');
+ $('#m').innerHTML=`<h2>Attendance report</h2><div class="bar"><input type="month" value="${mon}" max="${ist().slice(0,7)}" onchange="attMonth(this.value)"><button class="b2" onclick="attMonthCsv()">Download CSV (day by day)</button></div><div class="c tw"><table><thead><tr><th>Engineer</th><th>Days present</th><th>Total hours</th><th>Average per day</th><th>Missed check out</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+window.attMonth=v=>{mon=v||ist().slice(0,7);draw()};
+window.attMonthCsv=()=>savef('attendance-'+mon+'.csv',[['Date','Engineer','Check in','Check out','Hours'],...rows.map(r=>[r.day,r.username,tm(r.check_in),tm(r.check_out),r.check_out?hm(mins(r)):''])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'));
+V.attrep=draw;
+document.head.insertAdjacentHTML('beforeend','<style>#nav:not(.hro) a.hrc{display:none!important}#nav a.hrc{padding-left:24px}</style>');
+['attend','attrep','ereports','employees'].forEach(k=>{const a=nav.querySelector('a[data-k='+k+']');if(a)a.classList.add('hrc')});
+const h=document.getElementById('hrh'),flip=()=>{h.textContent='👥 HR '+(nav.classList.toggle('hro')?'▾':'▸')};
+h.onclick=flip;h.onkeydown=ev=>{if(ev.key==='Enter')flip()};
+})();
+</script>
+<script>
+/* ===== GPS TRACKING (check in to check out) ===== */
+(()=>{
+const nav=document.getElementById('nav');
+const ist=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+const map=p=>`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+p.lat},${+p.lng}">${tm(p.at)}</a>`;
+let last=0,busy=false,state='',day='';
+const note=()=>{const el=document.getElementById('gpsn');if(el)el.textContent=state};
+async function tick(){
+ if(busy||!CU||!ME().eng||Date.now()-last<290000)return;busy=true;
+ try{const r=(await sbRest('crm_attendance?select=check_out&day=eq.'+ist()+'&user_id=eq.'+CU.id))[0];
+  if(r&&!r.check_out){
+   const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+   await sbRest('crm_locations',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy})});
+   last=Date.now();state='Location shared with HR at '+tm(last)}
+  else state=''}
+ catch(x){state=x.code===1?'Location is blocked. Allow location for this site in your browser settings.':'Location not sent. It will try again.'}
+ busy=false;note()}
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+const oldIn=window.attIn;
+window.attIn=()=>ask('After check in, your GPS location is shared with HR until you check out. Keep this page open. Check in now?',async()=>{last=0;navigator.geolocation&&navigator.geolocation.getCurrentPosition(()=>{},()=>{});await oldIn();setTimeout(tick,3000)});
+const oldView=V.attend;
+V.attend=async()=>{await oldView();if(cur!=='attend'||!ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px">📍 Your location is shared with HR only between check in and check out. Keep this page open.<p class="k" id="gpsn"></p></div>');note();tick()};
+async function draw(){
+ if(ME().eng){go('attend');return}
+ if(!day)day=ist();
+ let pts=[];
+ try{pts=await sbRest('crm_locations?select=*&order=at.desc&at=gte.'+day+'T00:00:00%2B05:30&at=lte.'+day+'T23:59:59%2B05:30')}
+ catch(x){if(cur==='attloc')$('#m').innerHTML='<h2>Location tracking</h2><div class="c">Could not load: '+e(x.message)+'<br>Run gps_setup.sql once in Supabase.</div>';return}
+ if(cur!=='attloc')return;
+ const body=USERS.filter(u=>u.r==='Engineer').map(u=>{const p=pts.filter(x=>x.user_id===u.id);
+  return`<tr><td>${e(u.u)}</td><td>${p[0]?map(p[0]):'No location'}</td><td>${p.slice(1).reverse().map(map).join(', ')||'–'}</td></tr>`}).join('');
+ $('#m').innerHTML=`<h2>Location tracking</h2><div class="bar"><input type="date" value="${day}" max="${ist()}" onchange="locDay(this.value)"><button class="b2" onclick="go('attloc')">Refresh</button></div><p class="k">Tap a time to open that point in Google Maps.</p><div class="c tw"><table><thead><tr><th>Engineer</th><th>Latest location</th><th>Earlier points</th></tr></thead><tbody>${body}</tbody></table></div>`}
+window.locDay=d=>{day=d||ist();draw()};
+V.attloc=draw;
+const rep=nav.querySelector('a[data-k=attrep]');
+rep.insertAdjacentHTML('afterend','<a class="hrc" data-k="attloc" onclick="go(\'attloc\')">📍 Location Tracking</a>');
+})();
+</script>
 </body></html>
