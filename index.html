@@ -2033,4 +2033,65 @@ const rep=nav.querySelector('a[data-k=attrep]');
 rep.insertAdjacentHTML('afterend','<a class="hrc" data-k="attloc" onclick="go(\'attloc\')">📍 Location Tracking</a>');
 })();
 </script>
+<script>
+/* ===== ATTENDANCE PHOTOS + EXCEL WITH PHOTOS ===== */
+(()=>{
+const ist=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'';
+const pname=(uid,day,io)=>'att-'+uid+'-'+day+'-'+io+'.jpg';
+let working=false;
+function takePhoto(io,next){
+ if(working)return;
+ const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','user');i.style.display='none';
+ i.onchange=async()=>{const f=i.files[0];i.remove();if(!f)return;working=true;toast('Uploading photo… please wait');
+  try{const b=await erpShrink(f),n=pname(CU.id,ist(),io);await ERP.del(n);
+   try{await ERP.put(n,b)}catch(x){if(!/exist|duplicate/i.test(x.message))throw x}
+   working=false;next()}
+  catch(x){working=false;toast('Photo upload failed: '+x.message)}};
+ document.body.appendChild(i);i.click();
+}
+const inFn=window.attIn,outFn=window.attOut;
+window.attIn=()=>takePhoto('in',inFn);
+window.attOut=()=>takePhoto('out',outFn);
+
+const loadXL=()=>window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=ok;s.onerror=()=>no(new Error('Excel library not loaded – check internet'));document.head.appendChild(s)});
+const toURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
+async function excel(from,to,everyone,btn){
+ btn.disabled=true;toast('Preparing Excel with photos…');
+ try{
+  await loadXL();
+  const rows=await sbRest('crm_attendance?select=*&day=gte.'+from+'&day=lte.'+to+'&order=day,username');
+  const list=everyone?USERS.filter(u=>u.r==='Engineer').map(u=>rows.find(r=>r.user_id===u.id)||{day:from,username:u.u}):rows;
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Attendance');
+  ws.columns=[['Date',13],['Engineer',20],['Check in',11],['Check out',11],['Hours',10],['Check-in photo',18],['Check-out photo',18]].map(([header,width])=>({header,width}));
+  ws.getRow(1).font={bold:true};
+  for(const r of list){
+   const m=r.check_out?Math.floor((new Date(r.check_out)-new Date(r.check_in))/60000):null;
+   const row=ws.addRow([fd(r.day),r.username,r.check_in?tm(r.check_in):'Not checked in',tm(r.check_out),m==null?'':Math.floor(m/60)+'h '+m%60+'m']);
+   row.alignment={vertical:'middle'};
+   if(!r.user_id)continue;
+   for(const [io,col,has] of [['in',5,r.check_in],['out',6,r.check_out]]){
+    if(!has)continue;
+    const b=await ERP.get(pname(r.user_id,r.day,io)).catch(()=>null);
+    if(!b){row.getCell(col+1).value='No photo';continue}
+    const url=await toURL(b),im=await createImageBitmap(b),k=Math.min(115/im.width,100/im.height);
+    row.height=80;
+    ws.addImage(wb.addImage({base64:url,extension:'jpeg'}),{tl:{col:col+.05,row:row.number-1+.03},ext:{width:im.width*k,height:im.height*k}});
+   }
+  }
+  await savef('attendance-photos-'+(from===to?from:from.slice(0,7))+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ }catch(x){toast('Excel failed: '+x.message)}
+ btn.disabled=false;
+}
+/* add the button on the HR screens, also after the date / month is changed */
+new MutationObserver(()=>{
+ if((cur!=='attend'&&cur!=='attrep')||ME().eng)return;
+ const bar=document.querySelector('#m .bar');if(!bar||bar.querySelector('.attx'))return;
+ const b=document.createElement('button');b.className='attx';b.textContent='📷 Excel with photos';
+ b.onclick=()=>{const v=bar.querySelector('input').value;if(cur==='attend')return excel(v,v,true,b);
+  const [y,m]=v.split('-').map(Number);excel(v+'-01',v+'-'+new Date(y,m,0).getDate(),false,b)};
+ bar.appendChild(b);
+}).observe(document.getElementById('m'),{childList:true,subtree:true});
+})();
+</script>
 </body></html>
