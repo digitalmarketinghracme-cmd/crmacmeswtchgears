@@ -2070,4 +2070,55 @@ window.hrDown=async()=>{if(!window.XLSX){toast('Excel library did not load');ret
 const a0=V.attrep;V.attrep=async function(){await a0();if(cur!=='attrep'||ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>HR data in Excel &amp; Google Sheet</b><p class="k">Employees, attendance, monthly summary and location log (last '+HR_LOC_DAYS+' days) are saved automatically to the cloud Excel (latest.xlsx + dated copy) and the Google Sheet. Sheet names start with "HR".</p><button class="b2" onclick="hrSend()">Send HR data now</button> <button class="b2" onclick="hrDown()">Download HR Excel</button></div>')};
 })();
 </script>
+<script>
+/* ===== ENGINEER REPORT PHOTOS -> Excel + Google Sheet (sheet "Engineer Photos": details, GPS, Google Maps link, photo link) ===== */
+(()=>{
+const PH={};const PH_DAYS=31536000; /* photo links stay valid for 1 year */
+const IST='Asia/Kolkata',fdt=t=>t?new Date(t).toLocaleString('en-IN',{timeZone:IST,hour12:true}):'';
+const all=()=>[].concat(...(S.ereports||[]).map(r=>(r.photos||[]).map(p=>({r,p}))));
+async function sign(id){if(PH[id])return;try{const t=await sbToken();const x=await fetch(SB_URL+'/storage/v1/object/sign/ereport-photos/'+encodeURIComponent(id+'.jpg'),{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:PH_DAYS})});const j=await x.json();if(j&&j.signedURL)PH[id]=SB_URL+'/storage/v1'+j.signedURL}catch(e){}}
+async function phLoad(){try{const ids=all().map(x=>x.p.id).filter(i=>!PH[i]);for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(sign))}catch(e){}}
+function phSheet(wb){const ar=typeof arx==='function'?arx:a=>a||'';
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Date','Engineer','Customer company','Area','Visit date','Photo no','Photo name','Uploaded by','Time','Taken','Latitude','Longitude','Google Maps','Photo link'],...all().map(({r,p},i)=>[p.at?new Date(p.at).toLocaleDateString('en-CA',{timeZone:IST}):'',r.owner,r.company,ar(r.area),fd(r.visit),(r.photos||[]).indexOf(p)+1,p.name||'',p.by||'',p.at?new Date(p.at).toLocaleTimeString('en-IN',{timeZone:IST,hour:'2-digit',minute:'2-digit',hour12:true}):'',p.taken||'',p.lat==null?'':p.lat,p.lon==null?'':p.lon,p.lat==null?'':'https://www.google.com/maps?q='+p.lat+','+p.lon,PH[p.id]||''])]),'Engineer Photos')}
+const c0=window.cwb;window.cwb=function(){const wb=c0();try{phSheet(wb)}catch(e){}return wb};
+const e0=window.cloudExcel;window.cloudExcel=async function(m){await phLoad();return e0(m)};
+const s0=window.cloudSheet;window.cloudSheet=async function(m){await phLoad();return s0(m)};
+const d0=window.cloudDown;window.cloudDown=async function(){await phLoad();return d0()};
+})();
+</script>
+<script>
+/* ===== ADMIN DELETE: attendance records, location points, engineer report photos (admin only; needs hr_delete_setup.sql once) ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const dateIn=()=>{const i=document.querySelector('#m input[type=date]');return i&&i.value};
+async function del(table,uid,d,label){
+ ask('Delete '+label+'? This cannot be undone.',async()=>{try{
+  const q=table==='crm_attendance'?'crm_attendance?user_id=eq.'+uid+'&day=eq.'+d
+   :'crm_locations?user_id=eq.'+uid+'&at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30';
+  const r=await sbRest(q,{method:'DELETE',headers:{Prefer:'return=representation'}});
+  if(Array.isArray(r)&&!r.length){toast('Nothing deleted. Run hr_delete_setup.sql once in Supabase SQL Editor.');return}
+  toast('Deleted'+(Array.isArray(r)?' ('+r.length+')':''));go(cur)}catch(x){toast(x.message)}})}
+window.hrDelAtt=(u,d,n)=>del('crm_attendance',u,d,'attendance of '+n+' on '+d);
+window.hrDelLoc=(u,d,n)=>del('crm_locations',u,d,'all location points of '+n+' on '+d);
+async function panel(kind){
+ if(!isAdm()||cur!==kind)return;const d=dateIn();if(!d)return;
+ let rows=[];try{rows=await sbRest(kind==='attend'?'crm_attendance?select=user_id,username&day=eq.'+d:'crm_locations?select=user_id&at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30')}catch(x){return}
+ if(cur!==kind)return;
+ const ids=[...new Set(rows.map(r=>r.user_id))],nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+ if(!ids.length)return;
+ $('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>Admin: delete '+(kind==='attend'?'attendance':'location points')+' – '+d+'</b><p>'+ids.map(id=>'<button class="bd" style="margin:3px" onclick="'+(kind==='attend'?'hrDelAtt':'hrDelLoc')+'(\''+id+'\',\''+d+'\',\''+nm(id).replace(/[\\\'"<>]/g,'')+'\')">Delete '+e(nm(id))+'</button>').join(' ')+'</p></div>')}
+const a0=V.attend;V.attend=async function(){await a0();panel('attend')};
+const l0=V.attloc;V.attloc=async function(){await l0();panel('attloc')};
+/* photos: delete button under each photo in the admin photo viewer */
+const v0=window.erpView;
+window.erpView=function(id){v0(id);if(!isAdm())return;
+ document.querySelectorAll('#mo img[data-pid]').forEach(im=>{const pid=im.getAttribute('data-pid'),box=im.closest('a').parentElement;
+  box.insertAdjacentHTML('beforeend','<button class="bd" style="margin-top:6px" onclick="hrDelPhoto('+id+',\''+pid+'\')">Delete photo</button>')})};
+window.hrDelPhoto=(rid,pid)=>ask('Delete this photo? This cannot be undone.',async()=>{
+ const r=erAll().find(x=>x.id==rid);if(!r)return;
+ try{await ERP.del(pid+'.jpg')}catch(x){}
+ r.photos=(r.photos||[]).filter(p=>String(p.id)!==String(pid));sv();toast('Photo deleted');
+ if(r.photos.length)erpView(rid);else{$('#mo').innerHTML='';go(cur)}});
+})();
+</script>
 </body></html>
