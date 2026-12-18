@@ -2121,4 +2121,41 @@ window.hrDelPhoto=(rid,pid)=>ask('Delete this photo? This cannot be undone.',asy
  if(r.photos.length)erpView(rid);else{$('#mo').innerHTML='';go(cur)}});
 })();
 </script>
+<script>
+/* ===== ADMIN ATTENDANCE: edit / save / delete (admin only) ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const dayIn=()=>{const i=document.querySelector('#m input[type=date]');return i&&i.value};
+const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+const toLocal=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'Asia/Kolkata'}).replace(' ','T').slice(0,16):'';
+const toIso=v=>v?new Date(v+':00+05:30').toISOString():null;
+let cache={};
+window.attAdmClose=()=>{$('#mo').innerHTML=''};
+window.attAdmOpen=(uid,d)=>{
+ const r=cache[uid],name=nm(uid).replace(/[<>"']/g,'');
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:440px"><h3>${r?'Edit':'Add'} attendance</h3><p><b>${name}</b> – ${d}</p>
+ <p>Check in<br><input type="datetime-local" id="aaIn" value="${toLocal(r&&r.check_in)}" style="width:100%"></p>
+ <p>Check out<br><input type="datetime-local" id="aaOut" value="${toLocal(r&&r.check_out)}" style="width:100%"></p>
+ <p><button onclick="attAdmSave('${uid}','${d}')">💾 Save</button> ${r?`<button class="bd" onclick="attAdmClose();hrDelAtt('${uid}','${d}','${name}')">🗑 Delete</button> `:''}<button class="b2" onclick="attAdmClose()">Cancel</button></p></div></div>`};
+window.attAdmSave=async(uid,d)=>{
+ const i=toIso($('#aaIn').value),o=toIso($('#aaOut').value);
+ if(!i){toast('Enter check in time');return}
+ if(o&&new Date(o)<=new Date(i)){toast('Check out must be after check in');return}
+ try{
+  let res;
+  if(cache[uid]) res=await sbRest('crm_attendance?user_id=eq.'+uid+'&day=eq.'+d,{method:'PATCH',body:JSON.stringify({check_in:i,check_out:o}),headers:{Prefer:'return=representation'}});
+  else res=await sbRest('crm_attendance',{method:'POST',body:JSON.stringify({user_id:uid,username:nm(uid),day:d,check_in:i,check_out:o}),headers:{Prefer:'return=representation'}});
+  if(Array.isArray(res)&&!res.length){toast('Not saved. Run hr_edit_setup.sql once in Supabase SQL Editor.');return}
+  toast('Saved');attAdmClose();go('attend')
+ }catch(x){toast(/row-level|policy|permission/i.test(x.message)?'Not allowed. Run hr_edit_setup.sql once in Supabase SQL Editor.':x.message)}};
+async function panel(){
+ if(!isAdm()||cur!=='attend')return;const d=dayIn();if(!d)return;
+ let rows=[];try{rows=await sbRest('crm_attendance?select=*&day=eq.'+d)}catch(x){return}
+ if(cur!=='attend')return;
+ cache={};rows.forEach(r=>cache[r.user_id]=r);
+ const eng=USERS.filter(u=>u.r==='Engineer');if(!eng.length)return;
+ $('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>Admin: edit attendance – '+d+'</b><p>'+eng.map(u=>'<button class="b2" style="margin:3px" onclick="attAdmOpen(\''+u.id+'\',\''+d+'\')">'+(cache[u.id]?'✏️ Edit ':'➕ Add ')+(u.u+'').replace(/[<>&"]/g,'')+'</button>').join(' ')+'</p></div>')}
+const a0=V.attend;V.attend=async function(){await a0();panel()};
+})();
+</script>
 </body></html>
