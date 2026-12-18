@@ -2130,6 +2130,7 @@ const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
 const toLocal=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'Asia/Kolkata'}).replace(' ','T').slice(0,16):'';
 const toIso=v=>v?new Date(v+':00+05:30').toISOString():null;
 let cache={};
+window.__setAttCache=c=>{cache=c};
 window.attAdmClose=()=>{$('#mo').innerHTML=''};
 window.attAdmOpen=(uid,d)=>{
  const r=cache[uid],name=nm(uid).replace(/[<>"']/g,'');
@@ -2146,7 +2147,7 @@ window.attAdmSave=async(uid,d)=>{
   if(cache[uid]) res=await sbRest('crm_attendance?user_id=eq.'+uid+'&day=eq.'+d,{method:'PATCH',body:JSON.stringify({check_in:i,check_out:o}),headers:{Prefer:'return=representation'}});
   else res=await sbRest('crm_attendance',{method:'POST',body:JSON.stringify({user_id:uid,username:nm(uid),day:d,check_in:i,check_out:o}),headers:{Prefer:'return=representation'}});
   if(Array.isArray(res)&&!res.length){toast('Not saved. Run hr_edit_setup.sql once in Supabase SQL Editor.');return}
-  toast('Saved');attAdmClose();go('attend')
+  toast('Saved');attAdmClose();go(cur)
  }catch(x){toast(/row-level|policy|permission/i.test(x.message)?'Not allowed. Run hr_edit_setup.sql once in Supabase SQL Editor.':x.message)}};
 async function panel(){
  if(!isAdm()||cur!=='attend')return;const d=dayIn();if(!d)return;
@@ -2156,6 +2157,68 @@ async function panel(){
  const eng=USERS.filter(u=>u.r==='Engineer');if(!eng.length)return;
  $('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>Admin: edit attendance – '+d+'</b><p>'+eng.map(u=>'<button class="b2" style="margin:3px" onclick="attAdmOpen(\''+u.id+'\',\''+d+'\')">'+(cache[u.id]?'✏️ Edit ':'➕ Add ')+(u.u+'').replace(/[<>&"]/g,'')+'</button>').join(' ')+'</p></div>')}
 const a0=V.attend;V.attend=async function(){await a0();panel()};
+})();
+</script>
+<script>
+/* ===== ADMIN: edit / save / delete inside Attendance report ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+const tIn=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'–';
+let R={};
+window.attRepEdit=k=>{const r=R[k];if(!r)return;const c={};c[r.user_id]=r;try{window.__setAttCache(c)}catch(x){}attAdmOpen(r.user_id,r.day)};
+window.attRepDel=k=>{const r=R[k];if(r)hrDelAtt(r.user_id,r.day,nm(r.user_id).replace(/[<>"'\\]/g,''))};
+async function panel(){
+ if(!isAdm()||cur!=='attrep')return;
+ const mi=document.querySelector('#m input[type=month]');if(!mi||!mi.value)return;
+ const mon=mi.value,[y,m]=mon.split('-').map(Number),last=new Date(y,m,0).getDate();
+ let rows=[];try{rows=await sbRest(`crm_attendance?select=*&day=gte.${mon}-01&day=lte.${mon}-${last}&order=day.desc,username`)}catch(x){return}
+ if(cur!=='attrep')return;
+ R={};rows.forEach((r,i)=>R[i]=r);
+ const body=rows.map((r,i)=>`<tr><td>${r.day}</td><td>${(r.username||nm(r.user_id)+'').replace(/[<>&"]/g,'')}</td><td>${tIn(r.check_in)}</td><td>${tIn(r.check_out)}</td><td><button class="b2" onclick="attRepEdit(${i})">✏️ Edit</button> <button class="bd" onclick="attRepDel(${i})">🗑 Delete</button></td></tr>`).join('');
+ document.querySelectorAll('#attAdmRep').forEach(x=>x.remove());
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c tw" id="attAdmRep" style="margin-top:14px"><b>Admin: edit / delete records – ${mon}</b><table><thead><tr><th>Date</th><th>Engineer</th><th>Check in</th><th>Check out</th><th>Action</th></tr></thead><tbody>${body||'<tr><td colspan="5">No records</td></tr>'}</tbody></table></div>`)}
+const a0=V.attrep;V.attrep=async function(){await a0.apply(this,arguments);panel()};
+})();
+</script>
+<script>
+/* ===== ADMIN: delete single location points in Location tracking ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+const tIn=t=>new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+let P={};
+window.locDelOne=i=>{const p=P[i];if(!p)return;
+ ask('Delete this location point of '+nm(p.user_id).replace(/[<>"\']/g,'')+' at '+tIn(p.at)+'?',async()=>{try{
+  const r=await sbRest('crm_locations?user_id=eq.'+p.user_id+'&at=eq.'+encodeURIComponent(p.at),{method:'DELETE',headers:{Prefer:'return=representation'}});
+  if(Array.isArray(r)&&!r.length){toast('Nothing deleted. Run hr_fix_permissions.sql once in Supabase SQL Editor.');return}
+  toast('Deleted');go('attloc')}catch(x){toast(x.message)}})};
+const toLocal=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'Asia/Kolkata'}).replace(' ','T').slice(0,16):'';
+window.locEdit=i=>{const p=P[i];if(!p)return;
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:440px"><h3>Edit location point</h3><p><b>${(nm(p.user_id)+'').replace(/[<>&"]/g,'')}</b></p>
+ <p>Latitude<br><input id="leLat" type="number" step="any" value="${p.lat}" style="width:100%"></p>
+ <p>Longitude<br><input id="leLng" type="number" step="any" value="${p.lng}" style="width:100%"></p>
+ <p>Time<br><input id="leAt" type="datetime-local" value="${toLocal(p.at)}" style="width:100%"></p>
+ <p><button onclick="locSave(${i})">💾 Save</button> <button class="bd" onclick="$('#mo').innerHTML='';locDelOne(${i})">🗑 Delete</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`};
+window.locSave=async i=>{const p=P[i];if(!p)return;
+ const lat=parseFloat($('#leLat').value),lng=parseFloat($('#leLng').value),v=$('#leAt').value;
+ if(!(lat>=-90&&lat<=90)||!(lng>=-180&&lng<=180)||!v){toast('Enter valid latitude, longitude and time');return}
+ try{const r=await sbRest('crm_locations?user_id=eq.'+p.user_id+'&at=eq.'+encodeURIComponent(p.at),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({lat,lng,at:new Date(v+':00+05:30').toISOString()})});
+  if(Array.isArray(r)&&!r.length){toast('Not saved. Run hr_fix_permissions.sql once in Supabase SQL Editor.');return}
+  toast('Saved');$('#mo').innerHTML='';go('attloc')}catch(x){toast(x.message)}};
+window.locDelDay=d=>ask('Delete ALL location points of ALL engineers on '+d+'? This cannot be undone.',async()=>{try{
+  const r=await sbRest('crm_locations?at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30',{method:'DELETE',headers:{Prefer:'return=representation'}});
+  if(Array.isArray(r)&&!r.length){toast('Nothing deleted. Run hr_fix_permissions.sql once in Supabase SQL Editor.');return}
+  toast('Deleted ('+(r||[]).length+')');go('attloc')}catch(x){toast(x.message)}});
+async function panel(){
+ if(!isAdm()||cur!=='attloc')return;
+ const di=document.querySelector('#m input[type=date]');if(!di||!di.value)return;const d=di.value;
+ let pts=[];try{pts=await sbRest('crm_locations?select=*&order=at.desc&at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30')}catch(x){return}
+ if(cur!=='attloc'||!pts.length)return;
+ P={};pts.forEach((p,i)=>P[i]=p);
+ const body=pts.map((p,i)=>`<tr><td>${(nm(p.user_id)+'').replace(/[<>&"]/g,'')}</td><td>${tIn(p.at)}</td><td><a href="https://maps.google.com/?q=${p.lat},${p.lng}" target="_blank" rel="noopener">Map</a></td><td><button class="b2" onclick="locEdit(${i})">✏️ Edit</button> <button class="bd" onclick="locDelOne(${i})">🗑 Delete</button></td></tr>`).join('');
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c tw" style="margin-top:14px"><b>Admin: edit / delete points – ${d}</b> <button class="bd" style="margin-left:8px" onclick="locDelDay('${d}')">🗑 Delete ALL points of this day</button><table><thead><tr><th>Engineer</th><th>Time</th><th>Location</th><th>Action</th></tr></thead><tbody>${body}</tbody></table></div>`)}
+const a0=V.attloc;V.attloc=async function(){await a0.apply(this,arguments);panel()};
 })();
 </script>
 </body></html>
