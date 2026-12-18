@@ -162,6 +162,21 @@ h3{position:relative;padding-left:12px}h3::before{content:'';position:absolute;l
 .cat .ca button{padding:8px 12px}
 .Cancelled{background:#fde1df;color:#b3261f}
 .c[data-k="Important leads"]>.k::after{content:''}.g>.c:nth-child(6)::before{background:linear-gradient(180deg,#f59e0b,#ef4444)}
+
+/* ===== phone: menu slides in from the LEFT (☰ button) ===== */
+#mbtn,#mbk{display:none}
+@media(max-width:720px){
+#mbtn{display:flex;align-items:center;justify-content:center;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;width:44px;height:44px;border:0;border-radius:12px;background:linear-gradient(135deg,#2f6bff,#7a4bff);color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:8;box-shadow:0 6px 18px rgba(47,107,255,.4);padding:0}
+#mbk{display:block;position:fixed;inset:0;background:rgba(8,14,32,.55);z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}
+body.mnav #mbk{opacity:1;pointer-events:auto}
+.sb{position:fixed;top:0;left:0;bottom:0;width:260px;max-width:82vw;height:100%;display:block;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top,0px) + 18px) 12px calc(env(safe-area-inset-bottom,0px) + 18px);box-shadow:6px 0 30px rgba(11,31,63,.35);z-index:31;transform:translateX(-105%);transition:transform .28s cubic-bezier(.2,.8,.3,1);align-self:auto}
+body.mnav .sb{transform:none}
+.sb h1{display:block}
+.sb a{white-space:normal;margin:4px 0}
+#ub{display:block}
+main{padding-top:64px}
+}
+@media print{#mbtn,#mbk{display:none!important}}
 </style><script>
 /* Download fix for browsers, phones and the Android APK (WebView). Every PDF / Excel / backup / catalog download goes through this one function. */
 (function(){
@@ -204,7 +219,10 @@ window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{
 </script><script>/* Standalone mode: browser download instead of the claude.ai downloads capability */
 window.claude=window.claude||{use:async n=>n==='downloads'?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return{status:'saved'}}}:null};</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script></head><body>
-<div class="app"><nav class="sb" id="nav"><h1><img id="sbl" alt="ACME Switchgears" style="display:block;width:100%;max-width:170px;height:auto;margin:0 0 8px;object-fit:contain"><small>CRM &amp; ERP</small></h1></nav><main id="m"></main></div><div id="pr"></div><div id="mo"></div>
+<div class="app"><nav class="sb" id="nav"><h1><img id="sbl" alt="ACME Switchgears" style="display:block;width:100%;max-width:170px;height:auto;margin:0 0 8px;object-fit:contain"><small>CRM &amp; ERP</small></h1></nav><main id="m"></main></div><div id="pr"></div><div id="mo"></div><button id="mbtn" type="button" aria-label="Menu" onclick="document.body.classList.toggle('mnav')">&#9776;</button><div id="mbk" onclick="document.body.classList.remove('mnav')"></div>
+<script>(function(){var n=document.getElementById('nav');if(n)n.addEventListener('click',function(e){if(e.target.closest('a[data-k]'))document.body.classList.remove('mnav')});
+addEventListener('resize',function(){if(innerWidth>720)document.body.classList.remove('mnav')});
+addEventListener('keydown',function(e){if(e.key==='Escape')document.body.classList.remove('mnav')})})();</script>
 <script>
 const CO={n:'ACME SWITCHGEARS',a:'107, Angappa Naicken Street, George Town, Chennai, Tamil Nadu – 600001',g:'33AASFA3221F1ZU',p:'+91-44-42061113 / 42061114 / 43851115 / +91 81110 09954',e:'acmekinco@gmail.com'};
 const $=s=>document.querySelector(s);
@@ -233,9 +251,13 @@ const istat=i=>{const p=paid(i),g=calc(i.items,i.intra).grand;return p>=g?'Paid'
 const tag=s=>`<span class="tag ${e(s.split(' ')[0])}">${e(s)}</span>`;
 function ieNo(el){const v=el.value.trim();if(!v){toast('Invoice number cannot be empty');el.value=IE.no;return}if(S.invoices.some(x=>x.no==v&&x.id!=IE.id)){toast('Number '+v+' already exists');el.value=IE.no;return}IE.no=v}
 const pad=n=>String(n).padStart(3,'0');
+const srchTxt=r=>Object.values(r||{}).map(v=>v&&typeof v==='object'?JSON.stringify(Object.values(v)):v).join(' ').toLowerCase();
+const srchNrm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+const srchW=(t,w)=>{if(t.includes(w))return true;const n=srchNrm(w),ph=/^(\+?91|0)[\s-]*\d/.test(w);if(!n||(n===w&&!ph))return false;const nt=srchNrm(t);if(nt.includes(n))return true;const p=n.replace(/^(91|0)(?=\d{10}$)/,'');return p!==n&&nt.includes(p)};
+const srchHit=(r,q)=>{const w=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return true;const t=srchTxt(r);return w.every(x=>srchW(t,x))};
 /* Document numbers: AS/Q/001, AS/PF/001, AS/INV/001 - next number always continues from the highest existing (or edited) number */
 const NOPFX={q:'AS/Q/',pf:'AS/PF/',i:'AS/INV/'},NOLST={q:'quotes',pf:'proformas',i:'invoices'};
-function nxtPeek(k){const pf=NOPFX[k],seq=S.seq||(S.seq={});let m=+seq[k]||0;(S[NOLST[k]]||[]).forEach(x=>{const s=String((x&&x.no)||'').trim().toUpperCase();if(s.startsWith(pf)&&/^\d+$/.test(s.slice(pf.length))){const n=+s.slice(pf.length);if(n>m)m=n}});return m}
+function nxtPeek(k){const pf=NOPFX[k],seq=S.seq||(S.seq={});if(k==='q'){if(!seq.qfix){seq.q=25;seq.qfix=1}return +seq.q||25}let m=+seq[k]||0;(S[NOLST[k]]||[]).forEach(x=>{const s=String((x&&x.no)||'').trim().toUpperCase();if(s.startsWith(pf)&&/^\d+$/.test(s.slice(pf.length))){const n=+s.slice(pf.length);if(n>m)m=n}});if(k==='q'&&m<25)m=25;return m}
 function nxt(k){S.seq[k]=nxtPeek(k);return S.seq[k]}
 const V={dash,leads:()=>list('leads','Leads & Enquiries',['company','contact','phone','address','gst','req','src','status','follow','area','owner','imp'],LF,{follow:fd,status:tag,area:areaTag,imp:impTag,address:ADR}),customers:()=>list('customers','Customers',['name','contact','mobile','gstin','state','area','credit'],CF,{credit:inr,area:areaTag}),products,quotes,invoices};
 const AREAS=['Not set','CBE – Coimbatore','TM – Thirumudivakkam','TZ – Thiruvazhisai','TB – Tambaram','Amb – Ambattur','TML – Women’s SICO','ORA – Oragadam','GDY – Guindy','GPD – Gummidipoondi','SPR – Sriperumbudur','KLR – Kerala','PDY – Pondicherry','CGL – Chengalpattu','MM – Maraimalai Nagar','MWC – Mahindra World City','IRK – Irungattukottai','TRL – Thiruvallur','Ariyalur','Chennai','Cuddalore','Dharmapuri','Dindigul','Erode','Kallakurichi','Kancheepuram','Kanniyakumari','Karur','Krishnagiri','Madurai','Mayiladuthurai','Nagapattinam','Namakkal','Nilgiris','Perambalur','Pudukkottai','Ramanathapuram','Ranipet','Salem','Sivaganga','Tenkasi','Thanjavur','Theni','Thoothukudi','Tiruchirappalli','Tirunelveli','Tirupathur','Tiruppur','Tiruvannamalai','Tiruvarur','Vellore','Viluppuram','Virudhunagar','Hosur','Bengaluru','Hyderabad','Kochi','Other'];
@@ -260,7 +282,7 @@ $('#m').innerHTML=`<h2>Dashboard</h2><div class="g">${card('Leads',VIS('leads').
 <div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div class="c"><b>Today’s follow-ups</b>${fu.map(l=>`<div>${e(l.company)} – ${e(l.req)} (${fd(l.follow)})</div>`).join('')||'<div class="k">None due</div>'}</div><div class="c"><b>Low-stock alerts</b>${low.slice(0,15).map(p=>`<div>${e(p.name)} – ${p.stock} ${e(p.unit)}</div>`).join('')||'<div class="k">All good</div>'}</div><div class="c"><b> Important leads</b>${VIS('leads').filter(l=>l.imp=='Yes'&&!['Converted','Lost'].includes(l.status)).slice(0,15).map(l=>`<div> ${e(l.company)} – ${e(l.req)}${l.owner&&l.owner!='Unassigned'?' ('+e(l.owner)+')':''}</div>`).join('')||'<div class="k">None marked</div>'}</div></div>`}
 function list(key,title,cols,F,fm={}){const q=($('#q')||{}).value||'';
 $('#m').innerHTML=`<h2>${title}</h2><div class="bar"><input id="q" placeholder="Search…" value="${e(q)}" oninput="rows()">${key=='leads'?`<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" style="width:auto" ${IMPO?'checked':''} onchange="IMPO=this.checked;rows()"> ⭐ Important only</label>`:''}${key=='leads'||key=='customers'?`<input id="qa" list="qadl" placeholder="🔍 Search area / city…" autocomplete="off" style="max-width:230px" value="${e(AF)}" oninput="AF=this.value;rows()"><datalist id="qadl">${AREAS.slice(1).map(a=>`<option value="${e(a)}">`).join('')}</datalist>`:''}${CE(key)?`<button onclick="edit('${key}')">+ Add</button>`:''}<button class="b2" onclick="ex('xlsx','${key}')">Excel</button><button class="b2" onclick="ex('pdf','${key}')">PDF</button></div><div class="c tw"><table><thead><tr>${cols.map(c=>`<th>${F.find(f=>f[0]==c)[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb"></tbody></table></div><p class="k" id="cnt"></p>`;
-window.LAST={key,title,cols,F};window.rows=()=>{const s=$('#q').value.toLowerCase(),LIM=250,all=VIS(key).filter(r=>JSON.stringify(r).toLowerCase().includes(s)&&(!AF||String(r.area||'').toLowerCase().includes(AF.toLowerCase()))&&!(key=='leads'&&IMPO&&r.imp!='Yes'));$('#cnt').textContent=all.length>LIM?`Showing first ${LIM} of ${all.length} – type in the search box to find the rest.`:`${all.length} record(s)`;$('#tb').innerHTML=all.slice(0,LIM).map(r=>`<tr>${cols.map(c=>`<td>${fm[c]?fm[c](r[c],r):e(r[c])}</td>`).join('')}<td class="r">${CE(key)?`<button class="b2" onclick="edit('${key}',${r.id})">Edit</button>`:''} ${CD()||key=='leads'?`<button class="bd" onclick="del('${key}',${r.id})">Delete</button>`:''}${key=='leads'?` <button onclick="lmail(${r.id})">📧 Intro</button>`:''}${key=='leads'&&r.status!='Converted'?` <button onclick="conv(${r.id})">→ Customer</button>`:''}${key=='leads'&&!ME().eng?` <button class="b2" onclick="limp(${r.id})">${r.imp=='Yes'?'☆ Unmark':'★ Important'}</button>`:''}</td></tr>`).join('')||'<tr><td>No records</td></tr>'};rows()}
+window.LAST={key,title,cols,F};window.rows=()=>{const s=$('#q').value.toLowerCase(),LIM=250,all=VIS(key).filter(r=>srchHit(r,s)&&(!AF||String(r.area||'').toLowerCase().includes(AF.toLowerCase()))&&!(key=='leads'&&IMPO&&r.imp!='Yes'));$('#cnt').textContent=all.length>LIM?`Showing first ${LIM} of ${all.length} – type in the search box to find the rest.`:`${all.length} record(s)`;$('#tb').innerHTML=all.slice(0,LIM).map(r=>`<tr>${cols.map(c=>`<td>${fm[c]?fm[c](r[c],r):e(r[c])}</td>`).join('')}<td class="r">${CE(key)?`<button class="b2" onclick="edit('${key}',${r.id})">Edit</button>`:''} ${CD()||key=='leads'?`<button class="bd" onclick="del('${key}',${r.id})">Delete</button>`:''}${key=='leads'?` <button onclick="lmail(${r.id})">📧 Intro</button>`:''}${key=='leads'&&r.status!='Converted'?` <button onclick="conv(${r.id})">→ Customer</button>`:''}${key=='leads'&&!ME().eng?` <button class="b2" onclick="limp(${r.id})">${r.imp=='Yes'?'☆ Unmark':'★ Important'}</button>`:''}</td></tr>`).join('')||'<tr><td>No records</td></tr>'};rows()}
 function edit(key,id){const F=FF(key),r=S[key].find(x=>x.id==id)||{};
 $('#mo').innerHTML=`<div class="mo"><div class="mb"><h3>${id?'Edit':'Add'}</h3><div class="f">${F.map(f=>`<div class="${f[2]=='w'?'w':''}"><label>${f[1]}</label>${Array.isArray(f[2])?`<select id="f_${f[0]}">${f[2].map(o=>`<option ${o==r[f[0]]?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="f_${f[0]}" type="${f[2]=='number'||f[2]=='date'?f[2]:'text'}" step="any" value="${e(r[f[0]]??'')}">`}</div>`).join('')}</div><p><button onclick="sav('${key}',${id||0})">Save</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 function sav(key,id){const F=FF(key);const o={};F.forEach(f=>{let v=$('#f_'+f[0]).value;o[f[0]]=f[2]=='number'?+v||0:v});
@@ -454,13 +476,13 @@ const fn=((c.name||'').replace(/[^A-Za-z0-9]+/g,'_')+'-'+no.replace(/[^A-Za-z0-9
 if(window.PDFCAP){window.PDFCAP(d.output('datauristring'),fn);return}
 try{const D=await claude.use('downloads');if(!D)throw 0;await D.save({filename:fn,data:d.output('blob')})}catch(x){if(!x||x.code!=='declined')toast('PDF could not be saved from this view.')}}
 let Q;
-function quotes(){$('#m').innerHTML=`<h2>Quotations</h2><div class="bar"><button onclick="qnew()">+ New quotation</button><button class="b2" onclick="edit('customers')">+ New customer</button><button class="b2" onclick="ex('xlsx','quotes')">Excel</button><button class="b2" onclick="ex('pdf','quotes')">PDF</button></div><div class="c tw"><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th>${ME().eng?'':'<th>Engineer</th>'}<th>Products</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>${VIS('quotes').map(q=>`<tr><td>${e(q.no)}</td><td>${fd(q.date)}</td><td>${e(cust(q.cid).name)}${areaTag(cust(q.cid).area)?'<div class="k">'+areaTag(cust(q.cid).area)+'</div>':''}</td>${ME().eng?'':`<td>${e(q.owner||'Unassigned')}</td>`}<td style="white-space:normal;min-width:240px;max-width:360px">${q.items.map(i=>e(i.desc)+' <span class="k">× '+i.qty+'</span>').join('<br>')}</td><td class="r">${inr(calc(q.items,intra(cust(q.cid))).grand)}</td><td>${tag(q.status)}${q.lead?' <span class="tag Follow-up">★ Important</span>':''}</td><td class="r"><button class="b2" onclick="qedit(${q.id})">Edit</button> <button class="b2" onclick="qdup(${q.id})">Duplicate</button> ${CD()?`<button class="bd" onclick="qdel(${q.id})">Delete</button>`:''} ${!ME().eng?`<button class="b2" onclick="qimp(${q.id})">${q.lead?'★ Tracked':'★ Mark important'}</button> `:''}<button class="b2" onclick="q2pf(${q.id})">→ Proforma</button> <button onclick="qmail(${q.id})">📧 Mail</button> <button onclick="waQuote(${q.id})" style="background:#1f8f4e">WhatsApp</button> <button class="b2" onclick="prQ(${q.id})">PDF / Print</button></td></tr>`).join('')||'<tr><td>No quotations yet</td></tr>'}</tbody></table></div>`}
-const qnew=()=>{QK='quotes';if(!S.customers.length){toast('Add a customer first');edit('customers');return}Q={id:0,cid:S.customers[0]?.id,date:today(),valid:15,terms:'50% advance, balance on delivery',deliv:'Ex Godown Chennai',ref:'',remarks:'',status:'Draft',pf:'AT Actual',dist:DIST,desc:'PRICE VALID FOR 5 DAYS',disp:'',dest:'',oref:'',dtime:'AGAINST ORDER : 4-5 DAYS',items:[]};qform()};
+function quotes(){$('#m').innerHTML=`<h2>Quotations</h2><div class="bar"><button onclick="qnew()">+ New quotation</button><button class="b2" onclick="edit('customers')">+ New customer</button><button class="b2" onclick="ex('xlsx','quotes')">Excel</button><button class="b2" onclick="ex('pdf','quotes')">PDF</button></div><div class="c tw"><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th>${ME().eng?'':'<th>Engineer</th>'}<th>Products</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>${VIS('quotes').map(q=>`<tr><td>${e(q.no)}</td><td>${fd(q.date)}</td><td>${e(cust(q.cid).name)}${areaTag(cust(q.cid).area)?'<div class="k">'+areaTag(cust(q.cid).area)+'</div>':''}</td>${ME().eng?'':`<td>${e(q.owner||'Unassigned')}</td>`}<td style="white-space:normal;min-width:240px;max-width:360px">${q.items.map(i=>e(i.desc)+' <span class="k">× '+i.qty+'</span>').join('<br>')}</td><td class="r">${inr(calc(q.items,intra(cust(q.cid))).grand)}</td><td>${tag(q.status)}${ISIMP(q)?' <span class="tag Follow-up">★ Important</span>':''}</td><td class="r"><button class="b2" onclick="qedit(${q.id})">Edit</button> <button class="b2" onclick="qdup(${q.id})">Duplicate</button> ${CD()?`<button class="bd" onclick="qdel(${q.id})">Delete</button>`:''} ${!ME().eng?`<button class="b2" onclick="qimp(${q.id})">${ISIMP(q)?'☆ Unmark':'★ Mark important'}</button> `:''}<button class="b2" onclick="q2pf(${q.id})">→ Proforma</button> <button onclick="qmail(${q.id})">📧 Mail</button> <button onclick="waQuote(${q.id})" style="background:#1f8f4e">WhatsApp</button> <button class="b2" onclick="prQ(${q.id})">PDF / Print</button></td></tr>`).join('')||'<tr><td>No quotations yet</td></tr>'}</tbody></table></div>`}
+const qnew=()=>{QK='quotes';if(!S.customers.length){toast('Add a customer first');edit('customers');return}Q={id:0,cid:'',date:today(),valid:15,terms:'50% advance, balance on delivery',deliv:'Ex Godown Chennai',ref:'',remarks:'',status:'Draft',pf:'AT Actual',dist:DIST,desc:'PRICE VALID FOR 5 DAYS',disp:'',dest:'',oref:'',dtime:'AGAINST ORDER : 4-5 DAYS',items:[]};qform()};
 const qedit=id=>{QK='quotes';Q=JSON.parse(JSON.stringify(S.quotes.find(q=>q.id==id)));qform()};
 const qdel=id=>{const q=S.quotes.find(x=>x.id==id);ask(q.inv?'This quotation was converted to invoice '+e(q.inv)+'. The invoice will stay. Delete quotation '+e(q.no)+'?':'Delete quotation '+e(q.no)+'? This cannot be undone.',()=>{S.quotes=S.quotes.filter(x=>x.id!=id);sv();quotes()})};
 const qdup=id=>{const q=JSON.parse(JSON.stringify(S.quotes.find(x=>x.id==id)));q.id=(nxt('q'),++S.seq.q)+1000;q.no='AS/Q/'+pad(S.seq.q);q.status='Draft';q.date=today();delete q.inv;if(ME().eng)q.owner=ME().u;S.quotes.push(q);sv();quotes()};
 function qform(){const c=cust(Q.cid);
-$('#m').innerHTML=`<h2>${Q.id?'Edit '+e(Q.no):'New '+QL()}</h2><div class="c"><div class="f" onchange="qprev()"><div><label>Quotation No. <span class="k">(editable)</span></label><input id="qnoi" value="${e(Q.no||QNO())}" onchange="qno(this)"></div><div><label>Customer</label><div style="display:flex;gap:8px"><select onchange="Q.cid=this.value;qcalc();qarea()">${S.customers.map(x=>`<option value="${x.id}" ${x.id==Q.cid?'selected':''}>${e(x.name)}</option>`).join('')}</select><button class="bd" type="button" onclick="qdelc()" title="Remove this customer">✕ Remove</button></div><div class="k" id="qar"></div></div><div><label>Date</label><input type="date" value="${Q.date}" onchange="Q.date=this.value"></div><div><label>Validity (days, in terms)</label><input type="number" value="${Q.valid}" onchange="Q.valid=this.value"></div><div><label>Reference no.</label><input value="${e(Q.ref)}" onchange="Q.ref=this.value"></div><div><label>Payment terms</label><input value="${e(Q.terms)}" onchange="Q.terms=this.value"></div><div><label>Price (delivery terms)</label><input value="${e(Q.deliv)}" onchange="Q.deliv=this.value"></div><div><label>Status</label><select onchange="Q.status=this.value">${QST().map(s=>`<option ${s==Q.status?'selected':''}>${s}</option>`).join('')}</select></div><div><label>Assigned to</label><select onchange="Q.owner=this.value" ${ME().eng?'disabled':''}>${UOPT.map(o=>`<option ${o==(Q.owner||'Unassigned')?'selected':''}>${o}</option>`).join('')}</select></div><div><label>Remarks</label><input value="${e(Q.remarks)}" onchange="Q.remarks=this.value"></div><div class="w"><label>Description</label><input value="${e(Q.desc??'PRICE VALID FOR 5 DAYS')}" onchange="Q.desc=this.value"></div><div><label>P&F</label><input value="${e(Q.pf??'AT Actual')}" onchange="Q.pf=this.value"></div><div><label>Dispatched through</label><input value="${e(Q.disp||'')}" onchange="Q.disp=this.value"></div><div><label>Destination</label><input value="${e(Q.dest||'')}" onchange="Q.dest=this.value"></div><div><label>Other references</label><input value="${e(Q.oref||'')}" onchange="Q.oref=this.value"></div><div class="w"><label>Terms of delivery (GST note is added automatically)</label><input value="${e(Q.dtime??'AGAINST ORDER : 4-5 DAYS')}" onchange="Q.dtime=this.value"></div><div class="w"><label>Authorized distributor (shown in PDF terms)</label><input value="${e(Q.dist??DIST)}" onchange="Q.dist=this.value"></div></div></div>
+$('#m').innerHTML=`<h2>${Q.id?'Edit '+e(Q.no):'New '+QL()}</h2><div class="c"><div class="f" onchange="qprev()"><div><label>Quotation No. <span class="k">(editable)</span></label><input id="qnoi" value="${e(Q.no||QNO())}" onchange="qno(this)"></div><div><label>Customer</label><div style="display:flex;gap:8px"><select onchange="Q.cid=+this.value||'';delete Q.bo;qform()">${Q.cid?'':'<option value="" selected>-- Select customer --</option>'}${S.customers.map(x=>`<option value="${x.id}" ${x.id==Q.cid?'selected':''}>${e(x.name)}</option>`).join('')}</select><button class="bd" type="button" onclick="qdelc()" title="Remove this customer">✕ Remove</button></div><div class="k" id="qar"></div></div><div><label>Date</label><input type="date" value="${Q.date}" onchange="Q.date=this.value"></div><div><label>Validity (days, in terms)</label><input type="number" value="${Q.valid}" onchange="Q.valid=this.value"></div><div><label>Reference no.</label><input value="${e(Q.ref)}" onchange="Q.ref=this.value"></div><div><label>Payment terms</label><input value="${e(Q.terms)}" onchange="Q.terms=this.value"></div><div><label>Price (delivery terms)</label><input value="${e(Q.deliv)}" onchange="Q.deliv=this.value"></div><div><label>Status</label><select onchange="Q.status=this.value">${QST().map(s=>`<option ${s==Q.status?'selected':''}>${s}</option>`).join('')}</select></div><div><label>Assigned to</label><select onchange="Q.owner=this.value" ${ME().eng?'disabled':''}>${UOPT.map(o=>`<option ${o==(Q.owner||'Unassigned')?'selected':''}>${o}</option>`).join('')}</select></div><div><label>Remarks</label><input value="${e(Q.remarks)}" onchange="Q.remarks=this.value"></div><div class="w"><label>Description</label><input value="${e(Q.desc??'PRICE VALID FOR 5 DAYS')}" onchange="Q.desc=this.value"></div><div><label>P&F</label><input value="${e(Q.pf??'AT Actual')}" onchange="Q.pf=this.value"></div><div><label>Dispatched through</label><input value="${e(Q.disp||'')}" onchange="Q.disp=this.value"></div><div><label>Destination</label><input value="${e(Q.dest||'')}" onchange="Q.dest=this.value"></div><div><label>Other references</label><input value="${e(Q.oref||'')}" onchange="Q.oref=this.value"></div><div class="w"><label>Terms of delivery (GST note is added automatically)</label><input value="${e(Q.dtime??'AGAINST ORDER : 4-5 DAYS')}" onchange="Q.dtime=this.value"></div><div class="w"><label>Authorized distributor (shown in PDF terms)</label><input value="${e(Q.dist??DIST)}" onchange="Q.dist=this.value"></div></div></div>
 ${qpo()}<div class="c" style="margin-top:12px"><div class="k">Buyer (Bill to)</div><div id="qb" style="margin-top:4px"></div></div>
 <div class="c tw" style="margin-top:12px"><table><thead><tr><th>#</th><th>Item name</th><th>HSN/SAC</th><th>Stock</th><th>Due on</th><th>Quantity</th><th>Unit</th><th>RATE</th><th>Disc %</th><th>Price/Unit after discount</th><th>GST %</th><th class="r">Total price</th><th class="r">Amount (incl. GST)</th><th></th></tr></thead><tbody>${Q.items.map((i,n)=>`<tr><td>${n+1}</td><td><a style="cursor:pointer;color:var(--bl);white-space:normal;display:inline-block;min-width:220px;max-width:320px" onclick="ppick(${n})" title="Click to change product">Change product ✎</a><input title="Item name (editable)" value="${e(i.desc)}" style="display:block;margin-top:4px;min-width:220px;max-width:320px;font-size:12px;font-weight:600" onchange="Q.items[${n}].desc=this.value"><input placeholder="Make / model note, e.g. new model : SC-N2S ; Fuji Make" value="${e(i.note||'')}" onchange="Q.items[${n}].note=this.value" style="display:block;margin-top:4px;min-width:220px;max-width:320px;font-size:12px"></td><td><input value="${e(i.hsn)}" style="width:84px" onchange="Q.items[${n}].hsn=this.value"></td><td>${S.products.find(p=>p.id==i.pid)?.stock??''}</td><td><input value="${e(i.due||'')}" placeholder="5 Days" style="width:80px" onchange="Q.items[${n}].due=this.value"></td><td><input type="number" min="0" step="any" value="${i.qty}" style="width:70px" oninput="Q.items[${n}].qty=+this.value;qcalc()"></td><td><input value="${e(i.unit)}" style="width:60px" onchange="Q.items[${n}].unit=this.value"></td><td><input type="number" step="any" value="${i.rate}" style="width:90px" oninput="Q.items[${n}].rate=+this.value;qcalc()"></td><td><input type="number" step="any" value="${i.disc}" style="width:64px" oninput="Q.items[${n}].disc=+this.value;qcalc()"></td><td id="u${n}"></td><td><input type="number" step="any" value="${i.gst}" style="width:64px" oninput="Q.items[${n}].gst=+this.value;qcalc()"></td><td class="r" id="t${n}"></td><td class="r" id="a${n}"></td><td><button class="bd" onclick="Q.items.splice(${n},1);qform()">✕</button></td></tr>`).join('')}</tbody></table></div>
 <p><button class="b2" onclick="padd()">+ Add product</button></p><div class="c tot" id="tt"></div><div class="c" id="qpv" style="margin-top:12px"></div><p><button onclick="qsave()">Save ${QL()}</button> <button onclick="qsavepdf()" style="background:var(--ok)">Save &amp; generate PDF</button> <button class="b2" onclick="qpdf()">Generate PDF (without saving)</button> <button class="b2" onclick="QBACK()">Cancel</button></p>`;qcalc();qarea();qprev()}
@@ -474,9 +496,9 @@ const qopts=q=>({grid:1,ref:q.ref||'',pay:q.terms||'',disp:q.disp||'',dest:q.des
 function qpdf(){if(!Q.items.length||Q.items.some(i=>i.qty<=0)){alert('Add at least one item with quantity > 0');return}const c=cust(Q.cid);if(!c.name){toast('Select a customer first');return}return dl(QK==='proformas'?'PROFORMA INVOICE':'QUOTATION',Q.no||QNO(),Q.date,Object.assign({},c,Q.bo||{}),Q.items,intra(c),qopts(Q))}
 function qsavepdf(){if(!Q.items.length||Q.items.some(i=>i.qty<=0)){qsave();return}qsave();if(Q.id)(QK==='proformas'?prPF:prQ)(Q.id)}
 function qno(el){const v=el.value.trim(),auto=Q.no||QNO();if(!v){toast('Quotation number cannot be empty');el.value=auto;return}if(S[QK].some(x=>x.no==v&&x.id!=Q.id)){toast('Number '+v+' already exists');el.value=auto;return}Q.no=v;Q.noEdited=1;el.value=v}
-function qsave(){if(ME().eng)Q.owner=ME().u;if(!Q.owner)Q.owner='Unassigned';if(!Q.items.length||Q.items.some(i=>i.qty<=0)){alert('Add at least one item with quantity > 0');return}
+function qsave(){if(!cust(Q.cid).name){alert('Select a customer first');return}if(ME().eng)Q.owner=ME().u;if(!Q.owner)Q.owner='Unassigned';if(!Q.items.length||Q.items.some(i=>i.qty<=0)){alert('Add at least one item with quantity > 0');return}
 const ni=$("#qnoi");if(ni&&ni.value.trim()&&ni.value.trim()!=Q.no&&!S[QK].some(x=>x.no==ni.value.trim()&&x.id!=Q.id)){Q.no=ni.value.trim();Q.noEdited=1}
-const SK=QK==='quotes'?'q':'pf';if(!Q.id){Q.id=(nxt(SK),++S.seq[SK])+(SK==='q'?1000:2000);if(!Q.noEdited||!Q.no)Q.no=(SK==='q'?'AS/Q/':'AS/PF/')+pad(S.seq[SK]);delete Q.noEdited;S[QK].push(Q)}else{const k=S[QK].findIndex(x=>x.id==Q.id),o=S[QK][k].no;delete Q.noEdited;if(o!=Q.no&&SK==='q')(S.leads||[]).forEach(l=>{if(l.qno==o)l.qno=Q.no});S[QK][k]=Q}sv();QBACK()}
+const SK=QK==='quotes'?'q':'pf';if(!Q.id){Q.id=(nxt(SK),++S.seq[SK])+(SK==='q'?1000:2000);if(!Q.noEdited||!Q.no)Q.no=(SK==='q'?'AS/Q/':'AS/PF/')+pad(S.seq[SK]);delete Q.noEdited;while(S[QK].some(x=>x.id==Q.id))Q.id++;S[QK].push(Q)}else{const k=S[QK].findIndex(x=>x.id==Q.id),o=S[QK][k].no;delete Q.noEdited;if(o!=Q.no&&SK==='q')(S.leads||[]).forEach(l=>{if(l.qno==o)l.qno=Q.no});S[QK][k]=Q}sv();QBACK()}
 function prQ(id){const q=S.quotes.find(x=>x.id==id),c=cust(q.cid);return dl('QUOTATION',q.no,q.date,Object.assign({},c,q.bo||{}),q.items,intra(c),qopts(q))}
 function q2i(id){const q=S.quotes.find(x=>x.id==id),c=cust(q.cid);const due=new Date(Date.now()+30*864e5).toISOString().slice(0,10);
 q.items.forEach(i=>{const p=S.products.find(x=>x.id==i.pid);if(p)p.stock-=i.qty});
@@ -494,7 +516,7 @@ function ext(){['suppliers','purchases','employees','expenses','moves'].forEach(
 ext();
 async function savef(fn,data){try{const D=await claude.use('downloads');if(!D)throw 0;await D.save({filename:fn,data})}catch(x){if(x&&x.code==='declined')return;try{const b=new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500)}catch(y){toast('Download failed')}}}
 function inventory(){const m=S.moves.slice(-10).reverse();$('#m').innerHTML=`<h2>Inventory</h2><div class="bar"><input id="iq" placeholder="Search product…" oninput="irows()"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="il" style="width:auto" onchange="irows()"> Low stock only</label></div><div class="c tw"><table><thead><tr><th>Code</th><th>Product</th><th>Stock</th><th>Min</th><th></th></tr></thead><tbody id="ib"></tbody></table></div><p class="k" id="ic"></p><h3>Recent stock movements</h3><div class="c tw"><table><thead><tr><th>Date</th><th>Product</th><th>Change</th><th>Reason</th></tr></thead><tbody>${m.map(x=>`<tr><td>${fd(x.date)}</td><td>${e(S.products.find(p=>p.id==x.pid)?.name)}</td><td>${x.qty>0?'+':''}${x.qty}</td><td>${e(x.why)}</td></tr>`).join('')||'<tr><td>No movements yet</td></tr>'}</tbody></table></div>`;irows()}
-function irows(){const s=$('#iq').value.toLowerCase(),lo=$('#il').checked,a=S.products.filter(p=>(!lo||isLow(p))&&(p.name+' '+p.code).toLowerCase().includes(s));$('#ic').textContent=a.length>250?`Showing first 250 of ${a.length} – search to narrow.`:a.length+' item(s)';$('#ib').innerHTML=a.slice(0,250).map(p=>`<tr><td>${e(p.code)}</td><td>${e(p.name)}</td><td>${isLow(p)?`<b style="color:var(--er)">${p.stock} ⚠</b>`:p.stock}</td><td>${p.min}</td><td class="r"><button onclick="adj(${p.id})">Adjust stock</button> <button class="b2" onclick="edit('products',${p.id})">Edit</button></td></tr>`).join('')||'<tr><td>No items</td></tr>'}
+function irows(){const s=$('#iq').value.toLowerCase(),lo=$('#il').checked,a=S.products.filter(p=>(!lo||isLow(p))&&srchHit(p,s));$('#ic').textContent=a.length>250?`Showing first 250 of ${a.length} – search to narrow.`:a.length+' item(s)';$('#ib').innerHTML=a.slice(0,250).map(p=>`<tr><td>${e(p.code)}</td><td>${e(p.name)}</td><td>${isLow(p)?`<b style="color:var(--er)">${p.stock} ⚠</b>`:p.stock}</td><td>${p.min}</td><td class="r"><button onclick="adj(${p.id})">Adjust stock</button> <button class="b2" onclick="edit('products',${p.id})">Edit</button></td></tr>`).join('')||'<tr><td>No items</td></tr>'}
 function adj(id){const p=S.products.find(x=>x.id==id);$('#mo').innerHTML=`<div class="mo"><div class="mb"><h3>${e(p.name)}</h3><p class="k">Current stock: ${p.stock}</p><div class="f"><div><label>Change (+ add / − reduce)</label><input id="aq" type="number" step="any"></div><div><label>Reason</label><input id="ar" value="Stock adjustment"></div></div><p><button onclick="adj2(${id})">Save</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 function adj2(id){const p=S.products.find(x=>x.id==id),v=parseFloat($('#aq').value);if(!v||p.stock+v<0){toast('Enter a valid change (stock cannot go below 0)');return}p.stock+=v;S.moves.push({date:today(),pid:id,qty:v,why:$('#ar').value});sv();$('#mo').innerHTML='';inventory()}
 function purchases(){$('#m').innerHTML=`<h2>Purchases</h2><div class="bar"><button onclick="PE=0;pnew()">+ New purchase</button><button class="b2" onclick="ex('xlsx','purchases')">Excel</button><button class="b2" onclick="ex('pdf','purchases')">PDF</button></div><div class="c tw"><table><thead><tr><th>Bill no.</th><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th class="r">Total</th><th></th></tr></thead><tbody>${S.purchases.map(x=>`<tr><td>${e(x.bill)}</td><td>${fd(x.date)}</td><td>${e(S.suppliers.find(s=>s.id==x.sid)?.name)}</td><td>${e(S.products.find(p=>p.id==x.pid)?.name)}</td><td>${x.qty}</td><td class="r">${inr(x.total)}</td><td class="r"><button class="b2" onclick="pedit(${x.id})">Edit</button> <button class="bd" onclick="pdel(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td>No purchases yet</td></tr>'}</tbody></table></div>`}
@@ -593,7 +615,9 @@ if(applyNoHSN())sv();
 const SB_URL='https://nbkyfjfgpzwnabfeorkx.supabase.co',SB_KEY='sb_publishable_ilyGQd50WNvT4OgFaqlqwA_VPYjq1gm';
 const engNames=()=>{const c=S.engcfg||{},hid=c.hidden||[];return [...new Set([...USERS.filter(u=>u.r==='Engineer').map(u=>u.u),...(c.add||[])])].filter(n=>!hid.includes(n))};
 const refreshUOPT=()=>{UOPT.splice(0,UOPT.length,'Unassigned',...engNames())};
-const isK=p=>/kinco/i.test(p.brand||'');const VIS=k=>k==='products'?S.products.filter(isK):ME().eng&&(k==='leads'||k==='quotes'||k==='proformas')?S[k].filter(x=>x.owner===ME().u):S[k];
+const isK=p=>/kinco/i.test(p.brand||'');const noKey=x=>{const m=String((x&&x.no)||'').match(/(\d+)\s*$/);return m?+m[1]:1e15};
+const noSort=a=>a.slice().sort((x,y)=>{const kx=noKey(x),ky=noKey(y);if(kx===1e15&&ky!==1e15)return 1;if(ky===1e15&&kx!==1e15)return -1;return ky-kx||String((y&&y.no)||'').localeCompare(String((x&&x.no)||''),undefined,{numeric:true})});/* newest number first */
+const VIS=k=>{const r=k==='products'?S.products.filter(isK):ME().eng&&(k==='leads'||k==='quotes'||k==='proformas')?S[k].filter(x=>x.owner===ME().u):S[k];return(k==='quotes'||k==='proformas')?noSort(r):r};
 const CE=k=>!ME().eng||k==='leads';
 const CD=()=>!ME().eng;
 const sbSave=s=>{SBS=s;try{s?localStorage.setItem('acme_sb',JSON.stringify(s)):localStorage.removeItem('acme_sb')}catch(x){}};
@@ -671,7 +695,7 @@ V.catalogs=async()=>{const adm=!ME().eng;
 $('#m').innerHTML=`<h2>Catalogs</h2><div class="bar"><input id="cq" placeholder="Search catalogs…" value="${e(CQ)}" oninput="CQ=this.value;crows()">${adm?'<button onclick="cup()">⬆ Upload catalog</button><button class="b2" onclick="cmig()">☁ Move old catalogs</button>':''}</div><div class="g cg" id="cl"></div><p class="k" id="cc"></p>`;
 try{CL=await CDB.list()}catch(x){CL=[];toast('Catalogs: '+x.message)}crows()};
 function crows(){const adm=!ME().eng,q=CQ.toLowerCase(),r=CL.filter(m=>(m.title+' '+m.name).toLowerCase().includes(q)).sort((a,b)=>b.at-a.at),box=$('#cl');if(!box)return;
-box.innerHTML=r.map(m=>`<div class="c cat"><div class="ci">${cico(m)}</div><b>${e(m.title)}</b><div class="k">${csz(m.size)}<br>Added ${fd(m.date)} by ${e(m.by)}</div><div class="ca"><button onclick="cdl('${m.id}')">⬇ Download</button><button class="b2" onclick="csh('${m.id}')">📤 Share</button>${adm?`<button class="bd" onclick="cdel('${m.id}')">🗑 Delete</button>`:''}</div></div>`).join('');
+box.innerHTML=r.map(m=>`<div class="c cat"><div class="ci">${cico(m)}</div><b>${e(m.title)}</b><div class="k">${csz(m.size)}<br>Added ${fd(m.date)} by ${e(m.by)}</div><div class="ca"><button onclick="cdl('${m.id}')">⬇ Download</button><button class="b2" onclick="csh('${m.id}')">💬 Share / WhatsApp</button>${adm?`<button class="bd" onclick="cdel('${m.id}')">🗑 Delete</button>`:''}</div></div>`).join('');
 $('#cc').textContent=r.length?r.length+' catalog'+(r.length>1?'s':''):(CL.length?'No catalogs match your search.':(adm?'No catalogs yet. Tap “Upload catalog” to add the first one.':'No catalogs have been uploaded yet.'))}
 let CS=[];
 function cup(){if(ME().eng)return;CS=[];
@@ -696,9 +720,10 @@ function cdel(id){if(ME().eng)return;const m=CL.find(x=>x.id==id);if(!m)return;a
 const FF=k=>FM[k].filter(f=>!(ME().eng&&f[0]==='imp'));
 (()=>{const r=document.querySelector('#nav a[data-k=leads]');if(r&&!document.querySelector('#nav a[data-k=customers]'))r.insertAdjacentHTML('afterend','<a data-k="customers" onclick="go(\'customers\')"> Customers</a>')})();
 function limp(id){if(ME().eng)return;const l=S.leads.find(x=>x.id==id);if(!l)return;l.imp=l.imp=='Yes'?'No':'Yes';sv();toast(l.imp=='Yes'?'Moved to Important section':'Removed from Important section');go(l.imp=='Yes'?'important':cur)}
+const ISIMP=q=>!!(q.lead&&(S.leads.find(x=>x.id==q.lead)||{}).imp==='Yes');
 function qimp(id){if(ME().eng)return;const q=S.quotes.find(x=>x.id==id);if(!q)return;
 let l=q.lead&&S.leads.find(x=>x.id==q.lead);
-if(l){l.imp='Yes';sv();toast('Already in Important section');go('important');return}
+if(l){if(l.imp==='Yes'){l.imp='No';sv();toast('Unmarked – removed from Important section');quotes();return}l.imp='Yes';sv();toast('Moved to Important section');go('important');return}
 const c=cust(q.cid),g=calc(q.items,intra(c)).grand,fu=new Date(Date.now()+3*864e5).toISOString().slice(0,10);
 l={id:S.seq.leads=(S.seq.leads||100)+1,company:c.name||'(customer removed)',contact:c.contact||'',phone:c.mobile||'',req:q.no+' – '+q.items.map(i=>i.desc+' × '+i.qty).join('; ')+' (Total '+inr(g)+')',src:'Quotation',status:'Quotation Sent',follow:fu,area:c.area||'Not set',owner:q.owner||'Unassigned',imp:'Yes',qno:q.no};
 S.leads.push(l);q.lead=l.id;sv();toast('Moved to Important section');go('important')}
@@ -726,7 +751,7 @@ const erVis=()=>ME().eng?erAll().filter(r=>r.owner&&r.owner===ME().u):erAll();
 const erOwn=r=>!!r&&(!ME().eng||(!!r.owner&&r.owner===ME().u));
 const erTag=s=>{const c=ERCOL[s]||'#6a7391';return `<span class="tag" style="background:${c}22;color:${c}">${e(s)}</span>`};
 function erFiltered(){const q=ERF.q.toLowerCase();
-return erVis().filter(r=>(!q||JSON.stringify(r).toLowerCase().includes(q))&&(!ERF.st||r.status===ERF.st)&&(!ERF.en||r.owner===ERF.en)&&(!ERF.ar||r.area===ERF.ar))
+return erVis().filter(r=>(!q||srchHit(r,q))&&(!ERF.st||r.status===ERF.st)&&(!ERF.en||r.owner===ERF.en)&&(!ERF.ar||r.area===ERF.ar))
 .sort((a,b)=>(b.visit||'').localeCompare(a.visit||'')||b.id-a.id)}
 function ereports(){const adm=!ME().eng;ERSEL=new Set();
 const engs=[...new Set(erAll().map(r=>r.owner).filter(Boolean))].sort();
@@ -740,11 +765,11 @@ ${adm?`<select id="eren" style="max-width:200px" onchange="ERF.en=this.value;erR
 <button onclick="erEdit(0)">+ Add report</button>
 ${adm?`<button class="b2" onclick="erExport('xlsx')">Excel</button><button class="b2" onclick="erExport('pdf')">PDF</button>`:''}
 <button class="bd" id="erbulk" onclick="erBulk()" style="display:none">Remove selected</button></div>
-<div class="c tw"><table><thead><tr><th style="width:30px"><input type="checkbox" id="erall" style="width:auto" onchange="erSelAll(this.checked)"></th><th>Engineer</th><th>Customer company</th><th>Area</th><th>Product</th><th>Status</th><th>Visit date</th><th>Remarks</th><th></th></tr></thead><tbody id="ert"></tbody></table></div><p class="k" id="erk"></p>`;
+<div class="c tw"><table><thead><tr><th style="width:30px"><input type="checkbox" id="erall" style="width:auto" onchange="erSelAll(this.checked)"></th><th>Engineer</th><th>Customer company</th><th>Area</th><th>Product</th><th>Status</th><th>Visit date</th><th>Remarks</th><th>Photos</th><th></th></tr></thead><tbody id="ert"></tbody></table></div><p class="k" id="erk"></p>`;
 erRows()}
 function erRows(){const all=erFiltered(),vis=erVis();
 $('#erc').innerHTML=`<div class="g">${ERST.map(s=>`<div class="c" style="cursor:pointer;${ERF.st===s?'outline:2px solid '+ERCOL[s]:''}" onclick="ERF.st=ERF.st==='${s}'?'':'${s}';ereports()"><div class="k">${s}</div><div class="v">${vis.filter(r=>r.status===s).length}</div></div>`).join('')}</div>`;
-$('#ert').innerHTML=all.map(r=>`<tr><td><input type="checkbox" style="width:auto" ${ERSEL.has(r.id)?'checked':''} onchange="erSel(${r.id},this.checked)"></td><td>${e(r.owner)}</td><td>${e(r.company)}</td><td>${e(arx(r.area))}</td><td>${e(r.product)}</td><td>${erTag(r.status)}</td><td>${fd(r.visit)}</td><td style="white-space:normal;min-width:160px">${e(r.remarks)}</td><td class="r">${erOwn(r)?`<button class="b2" onclick="erEdit(${r.id})">Edit</button> <button class="bd" onclick="erDel(${r.id})">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9">No reports yet. Use “+ Add report” to create one.</td></tr>';
+$('#ert').innerHTML=all.map(r=>`<tr><td><input type="checkbox" style="width:auto" ${ERSEL.has(r.id)?'checked':''} onchange="erSel(${r.id},this.checked)"></td><td>${e(r.owner)}</td><td>${e(r.company)}</td><td>${e(arx(r.area))}</td><td>${e(r.product)}</td><td>${erTag(r.status)}</td><td>${fd(r.visit)}</td><td style="white-space:normal;min-width:160px">${e(r.remarks)}</td><td>${erpCell(r)}</td><td class="r">${erOwn(r)?`<button class="b2" onclick="erEdit(${r.id})">Edit</button> <button class="bd" onclick="erDel(${r.id})">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10">No reports yet. Use “+ Add report” to create one.</td></tr>';
 $('#erk').textContent=all.length+' report(s)'+(ME().eng?' – you can see and manage only your own reports.':'');
 erSelUI()}
 function erSel(id,on){on?ERSEL.add(id):ERSEL.delete(id);erSelUI()}
@@ -758,6 +783,7 @@ return `<div class="erow c" style="padding:14px;margin-bottom:12px;position:rela
 <div><label>Product name</label><input class="er_product" value="${e(r.product||'')}"></div>
 <div><label>Product status</label><select class="er_status">${ERST.map(s=>`<option ${s===(r.status||'New Enquiry')?'selected':''}>${s}</option>`).join('')}</select></div>
 <div class="w"><label>Remarks</label><textarea class="er_remarks" rows="2" style="width:100%">${e(r.remarks||'')}</textarea></div>
+<div class="w"><label>Photos <span class="k">(up to 10 photos – GPS location is optional)</span></label><input type="file" class="er_pf" accept="image/*" multiple onchange="erpPick(this)"><div class="er_pv" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px"></div></div>
 </div>${multi?`<button class="bd" style="margin-top:8px" onclick="erDropRow(this)">Remove this row</button>`:''}</div>`}
 function erAddRow(){const box=$('#er_rows');box.insertAdjacentHTML('beforeend',erRowHTML({},0,true));box.lastElementChild.querySelector('.er_company').focus()}
 function erDropRow(b){const box=$('#er_rows');if(box.children.length<2){toast('At least one row is needed');return}b.closest('.erow').remove()}
@@ -774,25 +800,89 @@ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:720px"><h3>
 </div>
 <div id="er_rows">${erRowHTML(r,0,false)}</div>
 ${id?'':'<p><button class="b2" onclick="erAddRow()">+ Add another report</button></p>'}
-<p><button onclick="erSave(${id||0})">${id?'Save':'Save all reports'}</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
-function erSave(id){const visit=($('#er_visit').value||'').trim();
+<p><button onclick="erSave(${id||0})">${id?'Save':'Save all reports'}</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`;erpInit(document.querySelector('#er_rows .erow'),r.photos)}
+async function erSave(id){const visit=($('#er_visit').value||'').trim();
 if(!visit){toast('Select the visit date');return}
 const rows=[...document.querySelectorAll('#er_rows .erow')].map(el=>{const g=k=>(el.querySelector('.er_'+k).value||'').trim();
 return{company:g('company'),area:(g('area')||'Not set'),product:g('product'),status:ERST.includes(g('status'))?g('status'):'New Enquiry',visit,remarks:g('remarks')}});
 for(let i=0;i<rows.length;i++){if(!rows[i].company){toast('Row '+(i+1)+': enter the customer company name');return}
 if(!rows[i].product){toast('Row '+(i+1)+': enter the product name');return}}
+if(id&&!erOwn(erAll().find(x=>x.id==id))){toast('You can only edit your own reports');return}
+const els=[...document.querySelectorAll('#er_rows .erow')],dels=els.flatMap(x=>x._del||[]),bs=[...document.querySelectorAll('#mo button')];
+if(els.some(x=>(x._ph||[]).some(p=>p.isNew)))toast('Uploading photos… please wait');
+bs.forEach(b=>b.disabled=true);
+try{await erpUpload(els,rows)}catch(x){bs.forEach(b=>b.disabled=false);toast('Photo upload failed: '+x.message);return}
 const now=new Date().toISOString();
 if(id){const r=erAll().find(x=>x.id==id);if(!erOwn(r)){toast('You can only edit your own reports');return}
 const o=rows[0];o.upd=now;delete r.phone;Object.assign(r,o);if(!ME().eng){const w=($('#er_owner').value||'').trim();if(w)r.owner=w}}
 else{const owner=ME().eng?ME().u:(($('#er_owner').value||'').trim()||ME().u);if(!owner){toast('Sign in again');return}
 rows.forEach(o=>{o.upd=now;o.owner=owner;o.id=S.seq.er=(S.seq.er||0)+1;o.by=ME().u;erAll().push(o)})}
-sv();$('#mo').innerHTML='';toast(id?'Report updated':rows.length+' report(s) added');ereports()}
+sv();dels.forEach(i=>ERP.del(i+'.jpg'));$('#mo').innerHTML='';toast(id?'Report updated':rows.length+' report(s) added');ereports()}
 function erDel(id){const r=erAll().find(x=>x.id==id);if(!erOwn(r)){toast('You can only delete your own reports');return}
-ask('Delete the report for <b>'+e(r.company)+'</b> ('+fd(r.visit)+')? This cannot be undone.',()=>{if(!erOwn(r))return;S.ereports=erAll().filter(x=>x.id!=id);sv();toast('Report deleted');ereports()})}
+ask('Delete the report for <b>'+e(r.company)+'</b> ('+fd(r.visit)+')? This cannot be undone.',()=>{if(!erOwn(r))return;erpPurge(r);S.ereports=erAll().filter(x=>x.id!=id);sv();toast('Report deleted');ereports()})}
 function erBulk(){const ids=[...ERSEL].filter(i=>erOwn(erAll().find(x=>x.id==i)));if(!ids.length)return;
-ask('Remove <b>'+ids.length+'</b> selected report(s)? This cannot be undone.',()=>{const ok=new Set(ids.filter(i=>erOwn(erAll().find(x=>x.id==i))));S.ereports=erAll().filter(x=>!ok.has(x.id));sv();toast(ok.size+' report(s) removed');ereports()})}
+ask('Remove <b>'+ids.length+'</b> selected report(s)? This cannot be undone.',()=>{const ok=new Set(ids.filter(i=>erOwn(erAll().find(x=>x.id==i))));erAll().filter(x=>ok.has(x.id)).forEach(erpPurge);S.ereports=erAll().filter(x=>!ok.has(x.id));sv();toast(ok.size+' report(s) removed');ereports()})}
 DATA.ereports=()=>['Engineers Report',['Engineer','Customer company','Area','Product','Status','Visit date','Remarks'],erFiltered().map(r=>[r.owner,r.company,arx(r.area),r.product,r.status,fd(r.visit),r.remarks||''])];
 function erExport(kind){if(ME().eng){toast('Only admins can export reports');return}if(!erFiltered().length){toast('No reports to export');return}ex(kind,'ereports')}
+/* ===== ENGINEERS REPORT PHOTOS: any photo is accepted (GPS kept as metadata when present); files live in Supabase Storage bucket "ereport-photos"; the report keeps only small metadata ===== */
+const ERP=(()=>{const B='/storage/v1/object/ereport-photos/';
+const hd=async x=>{const t=await sbToken();if(!t)throw new Error('Session expired. Please sign in again.');return{apikey:SB_KEY,Authorization:'Bearer '+t,...(x||{})}};
+return{put:async(name,blob)=>{const r=await fetch(SB_URL+B+encodeURIComponent(name),{method:'POST',headers:await hd({'Content-Type':'image/jpeg'}),body:blob});
+ if(!r.ok){let x='';try{x=(await r.json()).message||''}catch(z){}throw new Error(/bucket not found/i.test(x)?'photo storage is not set up yet – ask the admin to run the photo storage SQL in Supabase':(x||('status '+r.status)))}},
+get:async name=>{const r=await fetch(SB_URL+B+encodeURIComponent(name),{headers:await hd()});return r.ok?await r.blob():null},
+del:async name=>{try{await fetch(SB_URL+B+encodeURIComponent(name),{method:'DELETE',headers:await hd()})}catch(x){}}}})();
+const ERPU={},ERPMAX=10;
+const erpUrl=async id=>{if(ERPU[id])return ERPU[id];const b=await ERP.get(id+'.jpg').catch(()=>null);return b?(ERPU[id]=URL.createObjectURL(b)):null};
+const erpPurge=r=>((r&&r.photos)||[]).forEach(p=>ERP.del(p.id+'.jpg'));
+/* read GPS (and shot time) from the JPEG's EXIF; returns null when the photo carries no location */
+function erpTiff(v,t){const le=v.getUint16(t)===0x4949;const u16=p=>v.getUint16(p,le),u32=p=>v.getUint32(p,le);
+if(u16(t+2)!==42)return null;
+const ifd=p=>{const n=u16(p),o={};for(let i=0;i<n&&i<256;i++){const q=p+2+i*12;o[u16(q)]={t:u16(q+2),c:u32(q+4),v:q+8}}return o};
+const i0=ifd(t+u32(t+4)),gp=i0[0x8825]&&ifd(t+u32(i0[0x8825].v));
+if(!gp||!gp[1]||!gp[2]||!gp[3]||!gp[4])return null;
+const rat=x=>{if(x.t!==5||x.c<3)return null;const p=t+u32(x.v),a=[];for(let i=0;i<3;i++){const d=u32(p+i*8+4);a.push(d?u32(p+i*8)/d:0)}return a};
+const ch=x=>String.fromCharCode(v.getUint8(x.v)).toUpperCase();
+const la=rat(gp[2]),lo=rat(gp[4]);if(!la||!lo)return null;
+let lat=la[0]+la[1]/60+la[2]/3600,lon=lo[0]+lo[1]/60+lo[2]/3600;
+if(ch(gp[1])==='S')lat=-lat;if(ch(gp[3])==='W')lon=-lon;
+if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(Math.abs(lat)<1e-6&&Math.abs(lon)<1e-6))return null;
+let taken='';try{const ex=i0[0x8769]&&ifd(t+u32(i0[0x8769].v)),d=ex&&ex[0x9003];if(d&&d.c>=19){const p=t+u32(d.v);let s='';for(let i=0;i<19;i++)s+=String.fromCharCode(v.getUint8(p+i));taken=s.replace(/^(\d{4}):(\d\d):(\d\d)/,'$1-$2-$3').slice(0,16)}}catch(x){}
+return{lat:+lat.toFixed(6),lon:+lon.toFixed(6),taken}}
+function erpExif(buf){try{const v=new DataView(buf);if(v.byteLength<12||v.getUint16(0)!==0xFFD8)return null;
+let o=2;while(o+4<=v.byteLength){if(v.getUint8(o)!==0xFF)return null;const m=v.getUint8(o+1);
+if(m===0xFF){o++;continue}if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){o+=2;continue}if(m===0xDA||m===0xD9)return null;
+const len=v.getUint16(o+2);if(m===0xE1&&v.getUint32(o+4)===0x45786966&&v.getUint16(o+8)===0)return erpTiff(v,o+10);o+=2+len}}catch(x){}return null}
+async function erpGPS(f){if(!/jpe?g/i.test((f.type||'')+' '+(f.name||'')))return null;try{return erpExif(await f.slice(0,262144).arrayBuffer())}catch(x){return null}}
+/* shrink for storage (location is kept as metadata, so the EXIF is not needed in the stored copy) */
+async function erpShrink(f){const u=URL.createObjectURL(f);try{const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('unreadable image'));i.src=u});
+const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('could not compress')),'image/jpeg',.75))}finally{URL.revokeObjectURL(u)}}
+function erpInit(row,saved){if(!row)return;row._ph=(saved||[]).map(p=>({...p}));row._del=[];erpDraw(row)}
+async function erpPick(inp){const row=inp.closest('.erow');if(!row)return;row._ph=row._ph||[];const files=[...inp.files];inp.value='';const bad=[];let full=false;
+for(const f of files){if(row._ph.length>=ERPMAX){full=true;break}
+const g=(await erpGPS(f))||{lat:null,lon:null,taken:''};
+try{const b=await erpShrink(f);row._ph.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),lat:g.lat,lon:g.lon,taken:g.taken,name:f.name||'',by:ME().u,at:Date.now(),blob:b,url:URL.createObjectURL(b),isNew:1})}catch(x){bad.push(f.name||'photo')}}
+erpDraw(row);
+if(bad.length)toast(bad.length+' photo(s) could not be read – please use a normal JPG or PNG photo');else if(full)toast('Maximum '+ERPMAX+' photos per report')}
+const erpHas=p=>p&&p.lat!=null&&p.lat!==''&&isFinite(+p.lat)&&isFinite(+p.lon);
+function erpDraw(row){const box=row.querySelector('.er_pv');if(!box)return;const ph=row._ph||[];
+box.innerHTML=ph.map((p,i)=>`<div style="position:relative;width:92px"><img data-pid="${p.id}" ${p.url?`src="${p.url}"`:''} style="width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:#0001"><button type="button" class="bd" style="position:absolute;top:2px;right:2px;padding:0 6px;line-height:20px" title="Remove photo" onclick="erpRm(this,${i})">✕</button><div class="k" style="font-size:10px;line-height:1.3">${erpHas(p)?'📍 '+(+p.lat).toFixed(4)+', '+(+p.lon).toFixed(4):''}</div></div>`).join('');
+ph.forEach(p=>{if(!p.url)erpUrl(p.id).then(u=>{if(u){p.url=u;const im=box.querySelector('img[data-pid="'+p.id+'"]');if(im)im.src=u}})})}
+function erpRm(b,i){const row=b.closest('.erow');if(!row||!row._ph)return;const p=row._ph[i];if(!p)return;if(!p.isNew){row._del=row._del||[];row._del.push(p.id)}else if(p.url)URL.revokeObjectURL(p.url);row._ph.splice(i,1);erpDraw(row)}
+async function erpUpload(els,rows){const up=[];
+try{for(let i=0;i<els.length;i++){const ph=els[i]._ph||[];
+for(const p of ph){if(p.isNew){await ERP.put(p.id+'.jpg',p.blob);up.push(p.id)}}
+rows[i].photos=ph.map(p=>({id:p.id,lat:erpHas(p)?+p.lat:null,lon:erpHas(p)?+p.lon:null,taken:p.taken||'',name:p.name||'',by:p.by||ME().u,at:p.at||Date.now()}))}}
+catch(x){up.forEach(id=>ERP.del(id+'.jpg'));throw x}
+els.forEach(el=>(el._ph||[]).forEach(p=>{p.isNew=0}))}
+const erpCell=r=>{const n=(r.photos||[]).length;return n?`<button class="b2" onclick="erpView(${r.id})" title="View photos">📷 ${n}</button>`:'<span class="k">–</span>'};
+function erpView(id){const r=erAll().find(x=>x.id==id);if(!r||(ME().eng&&!erOwn(r)))return;const ps=r.photos||[];
+$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:780px"><h3>Photos – ${e(r.company)} <span class="k">(${fd(r.visit)} · ${e(r.owner)})</span></h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${ps.map(p=>`<div><a data-pid="${p.id}" style="display:block"><img data-pid="${p.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--bd);background:#0001"></a>
+<div class="k" style="margin-top:4px;line-height:1.5">${erpHas(p)?'📍 '+(+p.lat).toFixed(5)+', '+(+p.lon).toFixed(5)+' · <a href="https://www.google.com/maps?q='+(+p.lat)+','+(+p.lon)+'" target="_blank" rel="noopener">Open map</a>':'<span>No location</span>'}${p.taken?'<br>Taken: '+e(p.taken):''}<br>Added by ${e(p.by||r.owner)}</div></div>`).join('')}</div>
+<p><button class="b2" onclick="$('#mo').innerHTML=''">Close</button></p></div></div>`;
+ps.forEach(p=>erpUrl(p.id).then(u=>{const im=document.querySelector('#mo img[data-pid="'+p.id+'"]');if(!im)return;if(u){im.src=u;const a=im.closest('a');a.href=u;a.target='_blank';a.rel='noopener'}else im.alt='Photo not found'}))}
 V.ereports=ereports;
 (()=>{const q=document.querySelector('#nav a[data-k=quotes]');if(q&&!document.querySelector('#nav a[data-k=ereports]'))q.insertAdjacentHTML('afterend','<a data-k="ereports" onclick="go(\'ereports\')"> Engineers Report</a>')})();
 
@@ -815,7 +905,7 @@ function cmerge(k,cv){const lv=S[k];
    else if(c===undefined){if(csig(l)!==b)out.push(l)}
    else{used.add(l.id);out.push(csig(l)===b?c:l)}});
   cv.forEach(c=>{if(!used.has(c.id)&&!bm.has(c.id))out.push(c)});
-  S[k]=out;if(CSEQ[k]&&S.seq)S.seq[CSEQ[k]]=Math.max(S.seq[CSEQ[k]]||0,mx)}
+  S[k]=out;if(CSEQ[k]&&S.seq)S.seq[CSEQ[k]]=Math.max(S.seq[CSEQ[k]]||0,mx-(k==='quotes'?1000:0))}
  else if(k==='seq'&&cv&&typeof cv==='object'){const o={...cv};Object.keys(lv||{}).forEach(x=>{o[x]=Math.max(+o[x]||0,+lv[x]||0)});S[k]=o}
  else S[k]=cv}
 function crender(){if(typeof go!=='function'||typeof cur==='undefined')return;if($('#mo')&&$('#mo').innerHTML.trim())return;if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;go(cur)}
@@ -904,7 +994,7 @@ const qpo=()=>{const s=Q.ps||{},sel=(k,o)=>`<select onchange="Q.ps=Q.ps||{};if(t
 return `<div class="c" style="margin-top:12px"><h3>PDF options for this ${QL()}</h3><div class="f"><div><label>PDF title</label><input value="${e(Q.ptitle||'')}" placeholder="${e(tp(QK==='proformas'?'p.title':'q.title'))}" onchange="Q.ptitle=this.value"></div><div><label>GST display</label>${sel('qGst',[['incl','GST in each line'],['split','CGST+SGST / IGST box'],['extra','GST EXTRA note']])}</div><div><label>Discount column</label>${sel('disc',[['auto','Auto'],['yes','Show'],['no','Hide']])}</div><div><label>HSN summary table</label>${sel('hsn',[['no','Hide'],['yes','Show']])}</div><div><label>Bank details + QR</label>${sel('bank',[['yes','Show'],['no','Hide']])}</div><div><label>Brand logos</label>${sel('logos',[['yes','Show'],['no','Hide']])}</div><div class="w"><label>Terms &amp; conditions on PDF (one per line; blank = automatic list)</label><textarea rows="4" onchange="Q.tc=this.value">${e(Q.tc||'')}</textarea></div><div><label>Buyer name on PDF</label><input value="${e((Q.bo||{}).name||'')}" placeholder="from customer" onchange="qbo('name',this.value)"></div><div><label>Buyer GSTIN on PDF</label><input value="${e((Q.bo||{}).gstin||'')}" placeholder="from customer" onchange="qbo('gstin',this.value)"></div><div class="w"><label>Buyer address on PDF</label><input value="${e((Q.bo||{}).address||'')}" placeholder="from customer" onchange="qbo('address',this.value)"></div></div></div>`};
 
 /* proforma list + actions */
-function proformas(){const eng=ME().eng;$('#m').innerHTML=`<h2>Proforma Invoices</h2><div class="bar"><button onclick="pfnew()">+ New proforma</button><button class="b2" onclick="ex('xlsx','proformas')">Excel</button><button class="b2" onclick="ex('pdf','proformas')">PDF</button></div><div class="c tw"><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th>${eng?'':'<th>Engineer</th>'}<th>Products</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>${VIS('proformas').map(q=>`<tr><td>${e(q.no)}${q.src?'<div class="k">from '+e(q.src)+'</div>':''}</td><td>${fd(q.date)}</td><td>${e(cust(q.cid).name)}</td>${eng?'':`<td>${e(q.owner||'Unassigned')}</td>`}<td style="white-space:normal;min-width:240px;max-width:360px">${q.items.map(i=>e(i.desc)+' <span class="k">× '+i.qty+'</span>').join('<br>')}</td><td class="r">${inr(calc(q.items,intra(cust(q.cid))).grand)}</td><td>${tag(q.status)}</td><td class="r"><button class="b2" onclick="pfedit(${q.id})">Edit</button> ${!ME().eng?`<button class="b2" onclick="pfimp(${q.id})">${q.lead?'★ Tracked':'★ Important'}</button>`:''} <button class="b2" onclick="pfdup(${q.id})">Duplicate</button> ${q.inv?'<span class="k">'+e(q.inv)+'</span>':`<button class="b2" onclick="pf2i(${q.id})">→ Tax invoice</button>`} ${CD()?`<button class="bd" onclick="pfdel(${q.id})">Delete</button>`:''} <button onclick="pfMail(${q.id})">📧 Mail</button> <button onclick="pfWa(${q.id})" style="background:#1f8f4e">WhatsApp</button> <button class="b2" onclick="prPF(${q.id})">PDF / Print</button></td></tr>`).join('')||'<tr><td>No proforma invoices yet. Add one here, or tap “→ Proforma” on a quotation.</td></tr>'}</tbody></table></div>`}
+function proformas(){const eng=ME().eng;$('#m').innerHTML=`<h2>Proforma Invoices</h2><div class="bar"><button onclick="pfnew()">+ New proforma</button><button class="b2" onclick="ex('xlsx','proformas')">Excel</button><button class="b2" onclick="ex('pdf','proformas')">PDF</button></div><div class="c tw"><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th>${eng?'':'<th>Engineer</th>'}<th>Products</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>${VIS('proformas').map(q=>`<tr><td>${e(q.no)}${q.src?'<div class="k">from '+e(q.src)+'</div>':''}</td><td>${fd(q.date)}</td><td>${e(cust(q.cid).name)}</td>${eng?'':`<td>${e(q.owner||'Unassigned')}</td>`}<td style="white-space:normal;min-width:240px;max-width:360px">${q.items.map(i=>e(i.desc)+' <span class="k">× '+i.qty+'</span>').join('<br>')}</td><td class="r">${inr(calc(q.items,intra(cust(q.cid))).grand)}</td><td>${tag(q.status)}</td><td class="r"><button class="b2" onclick="pfedit(${q.id})">Edit</button> ${!ME().eng?`<button class="b2" onclick="pfimp(${q.id})">${ISIMP(q)?'☆ Unmark':'★ Important'}</button>`:''} <button class="b2" onclick="pfdup(${q.id})">Duplicate</button> ${q.inv?'<span class="k">'+e(q.inv)+'</span>':`<button class="b2" onclick="pf2i(${q.id})">→ Tax invoice</button>`} ${CD()?`<button class="bd" onclick="pfdel(${q.id})">Delete</button>`:''} <button onclick="pfMail(${q.id})">📧 Mail</button> <button onclick="pfWa(${q.id})" style="background:#1f8f4e">WhatsApp</button> <button class="b2" onclick="prPF(${q.id})">PDF / Print</button></td></tr>`).join('')||'<tr><td>No proforma invoices yet. Add one here, or tap “→ Proforma” on a quotation.</td></tr>'}</tbody></table></div>`}
 V.proformas=proformas;
 const pfnew=()=>{qnew();if(!Q)return;QK='proformas';Q.kind='pf';Q.valid=7;Q.terms='100% advance payment';Q.desc='PROFORMA – VALID FOR 7 DAYS';qform()};
 const pfedit=id=>{QK='proformas';Q=JSON.parse(JSON.stringify(S.proformas.find(q=>q.id==id)));qform()};
@@ -934,7 +1024,7 @@ function listsave(){if(ME().eng)return;S.lists=S.lists||{};document.querySelecto
 (()=>{const q=document.querySelector('#nav a[data-k=quotes]');if(q&&!document.querySelector('#nav a[data-k=proformas]'))q.insertAdjacentHTML('afterend','<a data-k="proformas" onclick="go(\'proformas\')"> Proforma</a>')})();
 /* ===== Important section ===== */
 V.important=()=>{IMPO=true;list('leads','⭐ Important',['company','contact','phone','address','gst','req','src','status','follow','area','owner'],LF,{follow:fd,status:tag,area:areaTag,address:ADR});const b=document.querySelector('#m .bar label');if(b)b.remove();$('#m').insertAdjacentHTML('beforeend','<p class="k">Tap “★ Important” on any lead, quotation or proforma and it appears here. Use “☆ Unmark” to take it out.</p>')};
-function pfimp(id){if(ME().eng)return;const q=S.proformas.find(x=>x.id==id);if(!q)return;let l=q.lead&&S.leads.find(x=>x.id==q.lead);if(l){l.imp='Yes';sv();toast('Already in Important section');go('important');return}
+function pfimp(id){if(ME().eng)return;const q=S.proformas.find(x=>x.id==id);if(!q)return;let l=q.lead&&S.leads.find(x=>x.id==q.lead);if(l){if(l.imp==='Yes'){l.imp='No';sv();toast('Unmarked – removed from Important section');proformas();return}l.imp='Yes';sv();toast('Moved to Important section');go('important');return}
 const c=cust(q.cid),g=calc(q.items,intra(c)).grand,fu=new Date(Date.now()+3*864e5).toISOString().slice(0,10);
 l={id:S.seq.leads=(S.seq.leads||100)+1,company:c.name||'(customer removed)',contact:c.contact||'',phone:c.mobile||'',req:q.no+' – '+q.items.map(i=>i.desc+' × '+i.qty).join('; ')+' (Total '+inr(g)+')',src:'Quotation',status:'Quotation Sent',follow:fu,area:c.area||'Not set',owner:q.owner||'Unassigned',imp:'Yes',qno:q.no};
 S.leads.push(l);q.lead=l.id;sv();toast('Moved to Important section');go('important')}
@@ -1499,7 +1589,7 @@ function lsExtra(key,tr){
  const r=(S[key]||[]).find(x=>x.id==m[1]);if(!r)return'';
  const c=cust(r.cid)||{};
  return [c.name,c.mobile,c.email,c.gstin,c.contact,c.area,c.state,r.ref,r.remarks,r.owner,r.status,
-  (r.items||[]).map(i=>[i.desc,i.code,i.hsn,i.brand].join(' ')).join(' ')].join(' ').toLowerCase()}
+  (r.items||[]).map(i=>[i.desc,i.code,i.hsn,i.brand].join(' ')).join(' '),r.no,r.src,r.dest,r.oref,Object.values(r.bo||{}).join(' ')].join(' ').toLowerCase()}
 function lsFilter(key){
  const inp=document.getElementById('lsx');if(!inp)return;
  LSQ[key]=inp.value;
@@ -1508,7 +1598,7 @@ function lsFilter(key){
   const td=tr.children;if(td.length<4)return;t++;
   if(tr.dataset.x===undefined)tr.dataset.x=lsExtra(key,tr);
   const txt=([...td].slice(0,-1).map(x=>x.textContent).join(' ')+' '+tr.dataset.x).toLowerCase();
-  const ok=ws.every(w=>txt.includes(w));tr.style.display=ok?'':'none';if(ok)n++});
+  const ok=ws.every(w=>srchW(txt,w));tr.style.display=ok?'':'none';if(ok)n++});
  const c=document.getElementById('lsc');if(c)c.textContent=ws.length?n+' of '+t+' match':t+' record(s)'}
 function addListSearch(key){
  const m=document.getElementById('m'),bar=m.querySelector('.bar'),tw=m.querySelector('.tw');
@@ -1520,22 +1610,45 @@ function addListSearch(key){
 {const f=quotes;quotes=function(){f.apply(this,arguments);addListSearch('quotes')};V.quotes=quotes}
 {const f=proformas;proformas=function(){f.apply(this,arguments);addListSearch('proformas')};V.proformas=proformas}
 
+const QCF=[['name','Company name'],['address','Address'],['gstin','GSTIN'],['contact','Contact person'],['mobile','Mobile'],['email','Email'],['state','State']];
+function qcust(id,name){const c=id?cust(id):{name:name||'',state:'Tamil Nadu'};
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:480px"><h3>Company details</h3><div class="f">${QCF.map(([k,l])=>`<div class="w"><label>${l}</label>${k==='state'?`<select id="qc_${k}">${INSTATES.map(x=>`<option ${x===(c.state||'Tamil Nadu')?'selected':''}>${e(x)}</option>`).join('')}</select>`:`<input id="qc_${k}" value="${e(c[k]||'')}">`}</div>`).join('')}</div><p><button type="button" onclick="qcsave(${id||0})">Save</button> <button type="button" class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
+function qcsave(id){const o={};QCF.forEach(([k])=>o[k]=$('#qc_'+k).value.trim());if(!o.name){toast('Enter the company name');return}
+ let c=id&&S.customers.find(x=>x.id==id);
+ if(c)Object.assign(c,o);else{const n=Math.max((S.seq.c||0)+50,...S.customers.map(x=>+x.id||0))+1;S.seq.c=n-50;c=Object.assign({id:n},o);S.customers.push(c)}
+ sv();Q.cid=c.id;delete Q.bo;$('#mo').innerHTML='';qform()}
+
 /* searchable customer picker inside the quotation / proforma form */
 function qcSearch(){
  const sel=document.querySelector('#m select[onchange^="Q.cid"]');if(!sel||sel.dataset.sx)return;sel.dataset.sx=1;
  const box=sel.parentElement,i=document.createElement('input');
  i.placeholder='🔍 Search customer (name, mobile, GSTIN, area)…';i.autocomplete='off';i.style.marginBottom='6px';
  box.parentElement.insertBefore(i,box);
+ const add=document.createElement('button');add.type='button';add.className='b2';add.style.display='none';
+ box.parentElement.insertBefore(add,box.nextSibling);
+ add.onclick=()=>qcust(0,i.value.trim());
+ const ed=document.createElement('button');ed.type='button';ed.className='b2';ed.textContent='✎ Company details (address, GSTIN…)';
+ ed.onclick=()=>{cust(Q.cid).name?qcust(Q.cid):qcust(0,i.value.trim())};
+ box.parentElement.insertBefore(ed,add.nextSibling);
  i.oninput=()=>{
   const ws=i.value.toLowerCase().split(/\s+/).filter(Boolean),cur=Q.cid;
   const hit=c=>ws.every(w=>[c.name,c.mobile,c.contact,c.gstin,c.area,c.email,c.address,c.state].join(' ').toLowerCase().includes(w));
   let list=S.customers.filter(c=>!ws.length||hit(c));
-  if(ws.length&&list.length&&!list.some(c=>c.id==cur)){Q.cid=list[0].id;qcalc();qarea()}
+  if(ws.length){const nm=c=>ws.every(w=>String(c.name||'').toLowerCase().includes(w))?0:1;list.sort((a,b)=>nm(a)-nm(b));
+   if(list.length&&list[0].id!=cur){Q.cid=list[0].id;delete Q.bo;document.querySelectorAll('#m [onchange^="qbo("]').forEach(x=>x.value='');qcalc();qarea()}}
+  add.style.display=ws.length&&!list.some(c=>ws.every(w=>String(c.name||'').toLowerCase().includes(w)))?'':'none';
+  add.textContent='+ Add “'+i.value.trim()+'” as new customer';
   if(!list.some(c=>c.id==Q.cid)){const c0=S.customers.find(c=>c.id==Q.cid);if(c0)list=[c0].concat(list)}
   sel.innerHTML=list.map(c=>`<option value="${c.id}" ${c.id==Q.cid?'selected':''}>${e(c.name)}</option>`).join('')||'<option value="">No customer found</option>';
   if(ws.length&&!S.customers.some(hit))toast('No customer matches “'+i.value+'”');
   try{qprev()}catch(x){}}}
 {const f=qform;qform=function(){f.apply(this,arguments);qcSearch()}}
+
+/* two quotations must never share an internal id, otherwise PDF / edit opens the other one */
+function fixIds(){let n=0;['quotes','proformas'].forEach(key=>{const a=S[key]||[],seen=new Set();let mx=Math.max(0,...a.map(x=>+x.id||0));
+ a.forEach(x=>{if(seen.has(+x.id)){x.id=++mx;n++}seen.add(+x.id)})});if(n)sv()}
+{const f=quotes;quotes=function(){fixIds();f.apply(this,arguments)};V.quotes=quotes}
+{const f=proformas;proformas=function(){fixIds();f.apply(this,arguments)};V.proformas=proformas}
 
 /* mail script URL: ask once in every mail box, save on send */
 function addUrlBox(btnId,inId){const b=document.getElementById(btnId);if(!b||qmUrl()||document.getElementById(inId))return;
@@ -1572,5 +1685,723 @@ const fb=()=>{try{new Notification(title,o)}catch(x){}};
 if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){navigator.serviceWorker.getRegistration().then(r=>r?r.showNotification(title,o):fb()).catch(fb)}else fb()})}
 (()=>{try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(x){}
 if(window.Notification&&Notification.permission==='default'){const ask=()=>{try{Notification.requestPermission()}catch(x){}};addEventListener('click',ask,{once:true})}})();
+</script>
+<style>#m tbody tr.rowopen{cursor:pointer}#m tbody tr.rowopen:hover td{background:rgba(47,107,255,.07)}</style>
+<script>
+/* Row click: Leads/Customers open edit; Quotations/Proforma open PDF (Edit button still edits) */
+(function(){
+  var VIEWS=['leads','customers','quotes','proformas'];
+  function curView(){var a=document.querySelector('#nav a.on');return a?a.dataset.k:''}
+  function rowBtn(tr){
+    var v=curView(),re=(v==='quotes'||v==='proformas')?/^\s*(prQ|prPF)\(/:/^\s*edit\(/;
+    var bs=tr.querySelectorAll('button[onclick]');
+    for(var i=0;i<bs.length;i++){
+      if(re.test(bs[i].getAttribute('onclick'))) return bs[i];
+    }
+    return null;
+  }
+  function mark(){
+    if(VIEWS.indexOf(curView())<0) return;
+    document.querySelectorAll('#m tbody tr').forEach(function(tr){
+      tr.classList.toggle('rowopen',!!rowBtn(tr));
+    });
+  }
+  new MutationObserver(mark).observe(document.getElementById('m'),{childList:true,subtree:true});
+  document.addEventListener('click',function(ev){
+    if(VIEWS.indexOf(curView())<0) return;
+    var t=ev.target;
+    if(t.closest('button,a,input,select,textarea,label')) return;
+    var tr=t.closest('#m tbody tr'); if(!tr) return;
+    var b=rowBtn(tr); if(b) b.click();
+  });
+})();
+</script>
+<script>
+/* One quotation = one sale: block a second invoice for the same quotation / its proforma, so Reports never double the qty */
+(function(){
+  var oq=window.q2i,op=window.pf2i;
+  if(typeof oq==='function')window.q2i=function(id){
+    var q=S.quotes.find(function(x){return x.id==id});
+    if(q){
+      var pf=(S.proformas||[]).find(function(p){return p.src==q.no&&p.inv});
+      var done=q.inv||(pf&&pf.inv);
+      if(done){toast('Already invoiced ('+done+'). One quotation = one sale.');return}
+    }
+    return oq.apply(this,arguments);
+  };
+  if(typeof op==='function')window.pf2i=function(id){
+    var p=(S.proformas||[]).find(function(x){return x.id==id});
+    if(p){
+      var sq=S.quotes.find(function(x){return x.no==p.src});
+      var sib=(S.proformas||[]).find(function(x){return x.id!=p.id&&p.src&&x.src==p.src&&x.inv});
+      var done=p.inv||(sq&&sq.inv)||(sib&&sib.inv);
+      if(done){toast('Already invoiced ('+done+'). One quotation = one sale.');return}
+    }
+    return op.apply(this,arguments);
+  };
+})();
+</script>
+<script>
+/* Reports: button to remove duplicate (unpaid) invoices of the same order, keeping the paid / first one */
+(function(){
+  function sig(i){return i.cid+'|'+i.items.map(function(t){return t.pid+':'+t.qty+':'+t.rate+':'+t.disc}).sort().join(',')}
+  function dups(){
+    var g={},out=[];
+    S.invoices.forEach(function(i){(g[sig(i)]=g[sig(i)]||[]).push(i)});
+    Object.keys(g).forEach(function(k){
+      var a=g[k]; if(a.length<2) return;
+      a.sort(function(x,y){return paid(y)-paid(x)||x.id-y.id});
+      a.slice(1).forEach(function(i){if(!i.pays.length) out.push(i)});
+    });
+    return out;
+  }
+  window.fixDupInv=function(){
+    var d=dups();
+    if(!d.length){toast('No duplicate invoices found. If one invoice shows qty 2, open Invoices > Edit and set Qty to 1.');return}
+    ask('Remove '+d.length+' duplicate unpaid invoice(s): <b>'+d.map(function(i){return e(i.no)}).join(', ')+'</b>? The paid / first invoice is kept and stock is restored.',function(){
+      d.forEach(function(i){
+        i.items.forEach(function(t){var p=S.products.find(function(x){return x.id==t.pid});if(p)p.stock+=t.qty});
+        S.quotes.forEach(function(q){if(q.inv==i.no)delete q.inv});
+        (S.proformas||[]).forEach(function(q){if(q.inv==i.no)delete q.inv});
+      });
+      var ids=d.map(function(i){return i.id});
+      S.invoices=S.invoices.filter(function(x){return ids.indexOf(x.id)<0});
+      sv();toast(d.length+' duplicate invoice(s) removed');go('reports');
+    });
+  };
+  var r0=V.reports;
+  V.reports=function(){
+    r0.apply(this,arguments);
+    var h=document.querySelector('#m h2');
+    if(h&&!ME().eng) h.insertAdjacentHTML('afterend','<div class="bar"><button class="bd" onclick="fixDupInv()">Fix duplicate invoices</button></div>');
+  };
+})();
+</script>
+<script>
+/* ===== Tally-style keyboard access: Leads, Customers, Quotations, Proformas, Important =====
+   Forms : Enter = next field, Shift+Enter / Up = previous, Esc = back, Ctrl+S (or Ctrl+Enter) = save, Insert = add product
+   Lists : Up/Down = select row, Enter = edit, Insert = new, Del = delete, I = important, P = PDF, / = search
+   Mouse clicks work exactly as before. */
+(function(){
+  var KI=-1,KP=-1,lastH='',wasForm=false,lastRows=0;
+  var st=document.createElement('style');
+  st.textContent='.kbrow{outline:2px solid var(--bl);outline-offset:-2px}.kbrow td{background:rgba(47,107,255,.16)!important}#pl tr.kbrow td{background:rgba(47,107,255,.16)}.kbh{font-size:12px;color:var(--mu);margin:-8px 0 14px}.kbh b{background:var(--bd);border-radius:6px;padding:1px 6px;font-weight:700;color:var(--tx)}a[tabindex]:focus{outline:2px solid var(--bl);outline-offset:2px;border-radius:4px}';
+  document.head.appendChild(st);
+
+  function G(id){return document.getElementById(id)}
+  function vis(el){return el.offsetParent!==null&&!el.disabled&&el.type!=='hidden'}
+  function modal(){var mo=G('mo');return mo?mo.querySelector('.mb'):null}
+  function scope(){var m=modal();if(m)return m;return G('qnoi')?G('m'):null}
+  function fields(sc){return[].slice.call(sc.querySelectorAll('input,select')).filter(function(x){return vis(x)&&!/^(checkbox|radio|button|file|submit)$/.test(x.type)})}
+  function oc(b){return b.getAttribute('onclick')||''}
+  function primary(sc){
+    if(sc===G('m'))return sc.querySelector('button[onclick^="qsave()"]');
+    return sc.querySelector('button[onclick^="sav("]')||sc.querySelector('p button:not(.b2):not(.bd)')||sc.querySelector('button:not(.b2):not(.bd)');
+  }
+  function focusSel(n){n.focus();if(n.select&&/^(text|number|search|email|tel|url|)$/.test(n.type||'')){try{n.select()}catch(e){}}}
+  function move(t,d,sc){
+    var f=fields(sc),i=f.indexOf(t);if(i<0)return;
+    var n=f[i+d];
+    if(n){focusSel(n);if(n.scrollIntoView)n.scrollIntoView({block:'nearest'})}
+    else if(d>0){var b=primary(sc);if(b){b.focus();if(b.scrollIntoView)b.scrollIntoView({block:'nearest'})}}
+  }
+  function nameBtn(tr,re){var b=tr.querySelectorAll('button[onclick]');for(var i=0;i<b.length;i++)if(re.test(oc(b[i])))return b[i];return null}
+  var EDIT=/^\s*(edit|qedit|pfedit)\(/,IMP=/^\s*(limp|qimp)\(/,DEL=/^\s*(del|qdel|pfdel)\(/,PDF=/^\s*(prQ|prPF)\(/;
+  function listRows(){
+    return[].slice.call(document.querySelectorAll('#m tbody tr')).filter(function(tr){return tr.style.display!=='none'&&nameBtn(tr,EDIT)});
+  }
+  function paint(){
+    document.querySelectorAll('#m tr.kbrow').forEach(function(x){x.classList.remove('kbrow')});
+    if(KI<0)return;var r=listRows();if(!r.length){KI=-1;return}
+    if(KI>=r.length)KI=r.length-1;r[KI].classList.add('kbrow')
+  }
+  function selRow(d){
+    var r=listRows();if(!r.length)return;
+    KI=KI<0?(d>0?0:r.length-1):Math.max(0,Math.min(r.length-1,KI+d));
+    paint();var el=r[KI];if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'})
+  }
+  function pickRows(){return[].slice.call(document.querySelectorAll('#pl tr[onclick]'))}
+  function paintP(){
+    document.querySelectorAll('#pl tr.kbrow').forEach(function(x){x.classList.remove('kbrow')});
+    var r=pickRows();if(KP<0||!r.length)return;if(KP>=r.length)KP=r.length-1;
+    r[KP].classList.add('kbrow');r[KP].scrollIntoView({block:'nearest'})
+  }
+  function searchBox(){return G('q')||G('lsx')||G('iq')||G('cq')||G('erq')}
+  function isSearch(t){return t&&(t.id==='q'||t.id==='lsx'||t.id==='iq'||t.id==='cq'||t.id==='erq')}
+  function newBtn(){var b=document.querySelectorAll('#m .bar button');for(var i=0;i<b.length;i++)if(/^\s*\+/.test(b[i].textContent))return b[i];return null}
+
+  document.addEventListener('keydown',function(ev){
+    if(ev.isComposing||ev.defaultPrevented)return;
+    var k=ev.key,t=ev.target,tn=t.tagName||'',field=/^(INPUT|SELECT|TEXTAREA)$/.test(tn),
+        mo=G('mo'),m=modal(),sc=scope(),form=!!G('qnoi'),ctrl=ev.ctrlKey||ev.metaKey;
+
+    /* save: Ctrl+S / Ctrl+Enter */
+    if(ctrl&&!ev.altKey&&(k==='s'||k==='S'||k==='Enter')){
+      if(sc){var b=primary(sc);if(b&&!b.classList.contains('bd')){ev.preventDefault();if(field)t.blur();b.click()}}
+      return;
+    }
+    if(ctrl||ev.altKey)return;
+
+    /* Esc: close dialog / back from form */
+    if(k==='Escape'){
+      if(m){ev.preventDefault();mo.innerHTML='';return}
+      if(form){ev.preventDefault();ask('Discard changes and go back to the list?',function(){QBACK()});return}
+      return;
+    }
+
+    /* product picker */
+    if(m&&t.id==='ps2'){
+      if(k==='ArrowDown'||k==='ArrowUp'){ev.preventDefault();var n=pickRows().length;if(n){KP=KP<0?(k==='ArrowDown'?0:n-1):Math.max(0,Math.min(n-1,KP+(k==='ArrowDown'?1:-1)));paintP()}return}
+      if(k==='Enter'){ev.preventDefault();var r=pickRows();if(r.length)(r[KP>=0?KP:0]).click();return}
+      return;
+    }
+
+    /* dialogs and forms: Enter / arrows move between fields */
+    if(sc&&field&&tn!=='TEXTAREA'&&sc.contains(t)){
+      var f=fields(sc);
+      if(f.length>=2&&f.indexOf(t)>=0){
+        if(k==='Enter'){ev.preventDefault();move(t,ev.shiftKey?-1:1,sc);return}
+        if(!t.hasAttribute('list')&&tn==='INPUT'&&(t.type||'text')==='text'&&(k==='ArrowDown'||k==='ArrowUp')){ev.preventDefault();move(t,k==='ArrowDown'?1:-1,sc);return}
+      }
+    }
+    if(sc&&tn==='A'&&k==='Enter'&&t.hasAttribute('onclick')){ev.preventDefault();t.click();return}
+    if(form&&!m&&k==='Insert'){var ab=document.querySelector('#m button[onclick^="padd()"]');if(ab){ev.preventDefault();ab.click()}return}
+    if(sc)return;
+
+    /* list pages */
+    if(field){
+      if(!isSearch(t))return;
+      if(k==='ArrowDown'||k==='ArrowUp'){ev.preventDefault();selRow(k==='ArrowDown'?1:-1)}
+      else if(k==='Enter'){ev.preventDefault();var rr=listRows();if(!rr.length)return;if(KI<0){KI=0;paint()}else{var b2=nameBtn(rr[KI],EDIT);if(b2)b2.click()}}
+      else if(k==='Escape'){t.blur()}
+      return;
+    }
+    if(/^(BUTTON|A)$/.test(tn)&&k==='Enter')return;
+    var rows=listRows();
+    if(k==='ArrowDown'||k==='ArrowUp'){if(rows.length){ev.preventDefault();selRow(k==='ArrowDown'?1:-1)}return}
+    if(k==='/'){var s=searchBox();if(s){ev.preventDefault();focusSel(s)}return}
+    if(k==='Insert'){var nb=newBtn();if(nb){ev.preventDefault();nb.click()}return}
+    if(KI<0||!rows[KI])return;
+    var row=rows[KI],btn=null;
+    if(k==='Enter')btn=nameBtn(row,EDIT);
+    else if(k==='Delete')btn=nameBtn(row,DEL);
+    else if(k==='i'||k==='I')btn=nameBtn(row,IMP);
+    else if(k==='p'||k==='P')btn=nameBtn(row,PDF);
+    if(btn){ev.preventDefault();btn.click()}
+  },true);
+
+  document.addEventListener('input',function(ev){if(isSearch(ev.target)){KI=-1;paint()}});
+
+  /* hints, auto-focus, highlight upkeep */
+  function hint(id,html,after){
+    if(G(id)||!after)return;var d=document.createElement('div');d.id=id;d.className='kbh';d.innerHTML=html;after.insertAdjacentElement('afterend',d)
+  }
+  function tick(){
+    var h2=document.querySelector('#m h2'),ht=h2?h2.textContent:'';
+    if(ht!==lastH){lastH=ht;KI=-1}
+    var form=!!G('qnoi');
+    if(form){
+      if(!wasForm){wasForm=true;lastRows=0;var q=G('qnoi');if(q&&!modal())focusSel(q)}
+      var tb=document.querySelectorAll('#m table tbody tr'),n=tb.length;
+      if(n>lastRows&&lastRows>0&&!modal()){var inp=tb[n-1].querySelectorAll('input[type=number]')[0];if(inp)focusSel(inp)}
+      lastRows=n;
+      hint('kbh','<b>Enter</b> next field &nbsp; <b>Shift+Enter</b> back &nbsp; <b>Ins</b> add product &nbsp; <b>Ctrl+S</b> save &nbsp; <b>Esc</b> back to list',h2);
+      [].forEach.call(document.querySelectorAll('#m a[onclick^="ppick("]'),function(a){if(!a.hasAttribute('tabindex'))a.setAttribute('tabindex','0')});
+    }else{
+      wasForm=false;
+      if(listRows().length)hint('kbh','<b>↑ ↓</b> select &nbsp; <b>Enter</b> edit &nbsp; <b>Ins</b> new &nbsp; <b>Del</b> delete &nbsp; <b>I</b> important &nbsp; <b>P</b> PDF &nbsp; <b>/</b> search',h2);
+      paint();
+    }
+    var m=modal();
+    if(m&&!m.dataset.kb){
+      m.dataset.kb=1;KP=-1;
+      var h3=m.querySelector('h3'),tt=h3?h3.textContent:'';
+      if(/confirm/i.test(tt)){var y=m.querySelector('button.bd');if(y)y.focus()}
+      else if(m.querySelector('#ps2')){}
+      else{
+        var f=fields(m);
+        if(f.length){focusSel(f[0]);
+          if(f.length>1&&!m.querySelector('.kbm')){var p=document.createElement('p');p.className='k kbm';p.style.margin='6px 0 0';p.innerHTML='<b>Enter</b> next field &nbsp; <b>Ctrl+S</b> save &nbsp; <b>Esc</b> close';m.appendChild(p)}}
+      }
+    }
+  }
+  var mm=document.getElementById('m');
+  new MutationObserver(tick).observe(document.body,{childList:true,subtree:true});
+  tick();
+})();
+</script>
+<script>
+/* ===== ENGINEER ATTENDANCE ===== */
+(()=>{
+const ist=d=>new Date(d||Date.now()).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'–';
+const hrs=r=>{if(!r||!r.check_out)return'–';const m=Math.floor((new Date(r.check_out)-new Date(r.check_in))/60000);return Math.floor(m/60)+'h '+m%60+'m'};
+let day='',rows=[],busy=false;
+ENGOK.push('attend');
+document.querySelector('#nav a[data-k=leads]').insertAdjacentHTML('beforebegin','<a data-k="attend" onclick="go(\'attend\')">🕘 Attendance</a>');
+async function draw(){
+ const adm=!ME().eng,today=ist();if(!day)day=today;
+ $('#m').innerHTML='<h2>Attendance</h2><p class="k">Loading…</p>';
+ try{rows=await sbRest('crm_attendance?select=*&day=eq.'+(adm?day:today)+(adm?'':'&user_id=eq.'+CU.id))}
+ catch(x){if(cur==='attend')$('#m').innerHTML='<h2>Attendance</h2><div class="c"><p><b>Attendance could not load.</b></p><p>'+(/crm_attendance/i.test(x.message)?'Database table not found. Run attendance_setup.sql once in Supabase SQL Editor, then open this page again.':e(x.message))+'</p></div>';return}
+ if(cur!=='attend')return;
+ if(!adm){const r=rows[0];
+  $('#m').innerHTML=`<h2>Attendance – ${fd(today)}</h2><div class="c"><p>Check in: <b>${tm(r&&r.check_in)}</b></p><p>Check out: <b>${tm(r&&r.check_out)}</b></p>${!r?'<button onclick="attIn()">Check in</button>':!r.check_out?'<button onclick="attOut()">Check out</button>':'<p>Today is complete. Total: '+hrs(r)+'</p>'}</div>`;return}
+ const list=USERS.filter(u=>u.r==='Engineer').map(u=>[u.u,rows.find(r=>r.user_id===u.id)]);
+ const present=list.filter(x=>x[1]).length;
+ $('#m').innerHTML=`<h2>Engineer attendance</h2><div class="bar"><input type="date" value="${day}" max="${today}" onchange="attDay(this.value)"><button class="b2" onclick="attDay('')">Refresh today</button><button class="b2" onclick="attCsv()">Download CSV</button></div>${list.length?'':'<div class="c">No login accounts have the Engineer role. Ask engineers to sign up, or set their role to Engineer in Settings.</div>'}<p>Present: <b>${present}</b> | Not checked in: <b>${list.length-present}</b></p><div class="c tw"><table><thead><tr><th>Engineer</th><th>Check in</th><th>Check out</th><th>Hours</th><th>Status</th></tr></thead><tbody>${list.map(([n,r])=>`<tr><td>${e(n)}</td><td>${tm(r&&r.check_in)}</td><td>${tm(r&&r.check_out)}</td><td>${hrs(r)}</td><td>${!r?'Not checked in':r.check_out?'Completed':day===today?'Working':'No check out'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function send(path,o){if(busy)return;busy=true;try{await sbRest(path,{...o,headers:{Prefer:'return=minimal'}});toast('Saved')}catch(x){toast(x.message)}busy=false;go('attend')}
+window.attIn=()=>send('crm_attendance',{method:'POST',body:'{}'});
+window.attOut=()=>ask('Check out now? This cannot be changed later.',()=>send('crm_attendance?user_id=eq.'+CU.id+'&day=eq.'+ist(),{method:'PATCH',body:JSON.stringify({check_out:new Date().toISOString()})}));
+window.attDay=d=>{day=d||ist();draw()};
+window.attCsv=()=>{const out=[['Date','Engineer','Check in','Check out','Hours'],...USERS.filter(u=>u.r==='Engineer').map(u=>{const r=rows.find(r=>r.user_id===u.id);return[day,u.u,tm(r&&r.check_in),tm(r&&r.check_out),hrs(r)]})];savef('attendance-'+day+'.csv',out.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'))};
+V.attend=draw;
+})();
+</script>
+<script>
+/* ===== HR SECTION ===== */
+(()=>{
+const nav=document.getElementById('nav');
+const ist=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'–';
+const mins=r=>r.check_out?Math.floor((new Date(r.check_out)-new Date(r.check_in))/60000):0;
+const hm=m=>Math.floor(m/60)+'h '+m%60+'m';
+let mon='',rows=[];
+nav.insertAdjacentHTML('beforeend','<div id="hrh" role="button" tabindex="0" style="cursor:pointer;margin:8px 0 4px;padding:9px 10px;font-weight:700">👥 HR ▸</div><a data-k="attrep" onclick="go(\'attrep\')">📊 Attendance Report</a>');
+const rep=nav.querySelector('a[data-k=attrep]');
+['attend','attrep','ereports','employees'].forEach(k=>{const a=k==='attrep'?rep:nav.querySelector('a[data-k='+k+']');if(a)nav.appendChild(a)});
+async function draw(){
+ if(ME().eng){go('attend');return}
+ if(!mon)mon=ist().slice(0,7);
+ const [y,m]=mon.split('-').map(Number),last=new Date(y,m,0).getDate();
+ $('#m').innerHTML='<h2>Attendance report</h2><p class="k">Loading…</p>';
+ try{rows=await sbRest(`crm_attendance?select=*&day=gte.${mon}-01&day=lte.${mon}-${last}&order=day,username`)}
+ catch(x){if(cur==='attrep')$('#m').innerHTML='<h2>Attendance report</h2><p>Could not load: '+e(x.message)+'</p>';return}
+ if(cur!=='attrep')return;
+ const body=USERS.filter(u=>u.r==='Engineer').map(u=>{const r=rows.filter(x=>x.user_id===u.id),t=r.reduce((a,x)=>a+mins(x),0),done=r.filter(x=>x.check_out).length;
+  return`<tr><td>${e(u.u)}</td><td>${r.length}</td><td>${hm(t)}</td><td>${done?hm(Math.round(t/done)):'–'}</td><td>${r.filter(x=>!x.check_out&&x.day<ist()).length}</td></tr>`}).join('');
+ $('#m').innerHTML=`<h2>Attendance report</h2><div class="bar"><input type="month" value="${mon}" max="${ist().slice(0,7)}" onchange="attMonth(this.value)"><button class="b2" onclick="attMonthCsv()">Download CSV (day by day)</button></div><div class="c tw"><table><thead><tr><th>Engineer</th><th>Days present</th><th>Total hours</th><th>Average per day</th><th>Missed check out</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+window.attMonth=v=>{mon=v||ist().slice(0,7);draw()};
+window.attMonthCsv=()=>savef('attendance-'+mon+'.csv',[['Date','Engineer','Check in','Check out','Hours'],...rows.map(r=>[r.day,r.username,tm(r.check_in),tm(r.check_out),r.check_out?hm(mins(r)):''])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'));
+V.attrep=draw;
+document.head.insertAdjacentHTML('beforeend','<style>#nav:not(.hro) a.hrc{display:none!important}#nav a.hrc{padding-left:24px}</style>');
+['attend','attrep','ereports','employees'].forEach(k=>{const a=nav.querySelector('a[data-k='+k+']');if(a)a.classList.add('hrc')});
+const h=document.getElementById('hrh'),flip=()=>{h.textContent='👥 HR '+(nav.classList.toggle('hro')?'▾':'▸')};
+h.onclick=flip;h.onkeydown=ev=>{if(ev.key==='Enter')flip()};
+})();
+</script>
+<script>
+/* ===== GPS TRACKING (check in to check out) ===== */
+(()=>{
+const nav=document.getElementById('nav');
+const ist=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const tm=t=>new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+const map=p=>`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+p.lat},${+p.lng}">${tm(p.at)}</a>`;
+let last=0,busy=false,state='',day='';
+const note=()=>{const el=document.getElementById('gpsn');if(el)el.textContent=state};
+async function tick(){
+ if(busy||!CU||!ME().eng||Date.now()-last<290000)return;busy=true;
+ try{const r=(await sbRest('crm_attendance?select=check_out&day=eq.'+ist()+'&user_id=eq.'+CU.id))[0];
+  if(r&&!r.check_out){
+   const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+   await sbRest('crm_locations',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy})});
+   last=Date.now();state='Location shared with HR at '+tm(last)}
+  else state=''}
+ catch(x){state=x.code===1?'Location is blocked. Allow location for this site in your browser settings.':'Location not sent. It will try again.'}
+ busy=false;note()}
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+const oldIn=window.attIn;
+window.attIn=()=>ask('After check in, your GPS location is shared with HR until you check out. Keep this page open. Check in now?',async()=>{last=0;navigator.geolocation&&navigator.geolocation.getCurrentPosition(()=>{},()=>{});await oldIn();setTimeout(tick,3000)});
+const oldView=V.attend;
+V.attend=async()=>{await oldView();if(cur!=='attend'||!ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px">📍 Your location is shared with HR only between check in and check out. Keep this page open.<p class="k" id="gpsn"></p></div>');note();tick()};
+async function draw(){
+ if(ME().eng){go('attend');return}
+ if(!day)day=ist();
+ let pts=[];
+ try{pts=await sbRest('crm_locations?select=*&order=at.desc&at=gte.'+day+'T00:00:00%2B05:30&at=lte.'+day+'T23:59:59%2B05:30')}
+ catch(x){if(cur==='attloc')$('#m').innerHTML='<h2>Location tracking</h2><div class="c">Could not load: '+e(x.message)+'<br>Run gps_setup.sql once in Supabase.</div>';return}
+ if(cur!=='attloc')return;
+ const body=USERS.filter(u=>u.r==='Engineer').map(u=>{const p=pts.filter(x=>x.user_id===u.id);
+  return`<tr><td>${e(u.u)}</td><td>${p[0]?map(p[0]):'No location'}</td><td>${p.slice(1).reverse().map(map).join(', ')||'–'}</td></tr>`}).join('');
+ $('#m').innerHTML=`<h2>Location tracking</h2><div class="bar"><input type="date" value="${day}" max="${ist()}" onchange="locDay(this.value)"><button class="b2" onclick="go('attloc')">Refresh</button></div><p class="k">Tap a time to open that point in Google Maps.</p><div class="c tw"><table><thead><tr><th>Engineer</th><th>Latest location</th><th>Earlier points</th></tr></thead><tbody>${body}</tbody></table></div>`}
+window.locDay=d=>{day=d||ist();draw()};
+V.attloc=draw;
+const rep=nav.querySelector('a[data-k=attrep]');
+rep.insertAdjacentHTML('afterend','<a class="hrc" data-k="attloc" onclick="go(\'attloc\')">📍 Location Tracking</a>');
+})();
+</script>
+<script>
+/* ===== HR DATA -> EXCEL + GOOGLE SHEET (employees, attendance, monthly summary, location log) ===== */
+(()=>{
+const HR_LOC_DAYS=7; /* how many days of GPS points go into Excel / Google Sheet */
+const HRC={att:[],loc:[],at:0,sig:'',sent:''};
+const IST='Asia/Kolkata';
+const dIST=t=>t?new Date(t).toLocaleDateString('en-CA',{timeZone:IST}):'';
+const tIST=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:IST,hour:'2-digit',minute:'2-digit',hour12:true}):'';
+const hrsN=r=>r&&r.check_out?Math.round((new Date(r.check_out)-new Date(r.check_in))/36000)/100:'';
+const uname=r=>r.username||((USERS.find(u=>u.id===r.user_id)||{}).u)||'';
+async function pageAll(q){let out=[],off=0;for(;;){const rows=await sbRest(q+'&limit=1000&offset='+off);out=out.concat(rows);if(rows.length<1000||off>50000)break;off+=1000}return out}
+async function hrLoad(force){
+ if(!force&&Date.now()-HRC.at<20000)return;
+ try{HRC.att=await pageAll('crm_attendance?select=*&order=day.desc,username')}catch(x){}
+ try{HRC.loc=await pageAll('crm_locations?select=*&order=at.desc&at=gte.'+encodeURIComponent(new Date(Date.now()-HR_LOC_DAYS*864e5).toISOString()))}catch(x){}
+ HRC.at=Date.now();HRC.sig=HRC.att.length+'/'+HRC.att.filter(r=>r.check_out).length+'/'+HRC.loc.length}
+function hrSheets(wb){
+ const add=(n,h,r)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h,...r]),n),f=(v,t)=>t==='date'?fd(v):(v??''),today=dIST(Date.now()),att=HRC.att||[];
+ add('HR Employees',EF.map(x=>x[1]),(S.employees||[]).map(r=>EF.map(x=>f(r[x[0]],x[2]))));
+ add('HR Attendance',['Date','Engineer','Check in','Check out','Hours','Status'],att.map(r=>[r.day,uname(r),tIST(r.check_in),tIST(r.check_out),hrsN(r),r.check_out?'Completed':(r.day===today?'Working':'No check out')]));
+ const m={};att.forEach(r=>{const mon=String(r.day).slice(0,7),n=uname(r),o=m[mon+'|'+n]=m[mon+'|'+n]||{mon,n,d:0,h:0,c:0,x:0};o.d++;if(r.check_out){o.c++;o.h+=+hrsN(r)||0}else if(r.day<today)o.x++});
+ add('HR Attendance Summary',['Month','Engineer','Days present','Total hours','Average hours per day','Missed check out'],Object.values(m).sort((a,b)=>a.mon<b.mon?1:a.mon>b.mon?-1:a.n.localeCompare(b.n)).map(o=>[o.mon,o.n,o.d,Math.round(o.h*100)/100,o.c?Math.round(o.h/o.c*100)/100:'',o.x]));
+ add('HR Location Log',['Date','Time','Engineer','Latitude','Longitude','Accuracy (m)','Google Maps'],(HRC.loc||[]).map(p=>[dIST(p.at),tIST(p.at),uname(p),p.lat,p.lng,p.acc==null?'':Math.round(p.acc),'https://www.google.com/maps?q='+p.lat+','+p.lng]))}
+/* HR sheets go into the same workbook that already goes to Google Sheet + latest.xlsx + dated Excel */
+const cwb0=window.cwb;window.cwb=function(){const wb=cwb0();try{hrSheets(wb)}catch(x){}return wb};
+const ce0=window.cloudExcel;window.cloudExcel=async function(m){await hrLoad();const r=await ce0(m);HRC.sent=HRC.sig;return r};
+const cs0=window.cloudSheet;window.cloudSheet=async function(m){await hrLoad();return cs0(m)};
+const cd0=window.cloudDown;window.cloudDown=async function(){await hrLoad(true);return cd0()};
+/* attendance / location are not in crm_data, so an admin session checks every 2 minutes and re-saves Excel + Google Sheet when something new came in */
+let busy=false;
+async function hrSync(){if(busy)return;try{if(!CON||!SBS||!CU||ME().eng)return;busy=true;await hrLoad(true);if(HRC.sig!==HRC.sent)await cloudExcel()}catch(x){}busy=false}
+setInterval(hrSync,120000);setTimeout(hrSync,15000);
+window.hrSend=async()=>{toast('Sending HR data…');try{await hrLoad(true);await cloudExcel(1);await cloudSheet(1)}catch(x){toast(x.message)}};
+window.hrDown=async()=>{if(!window.XLSX){toast('Excel library did not load');return}try{await hrLoad(true);const wb=XLSX.utils.book_new();hrSheets(wb);savef('ACME-HR-'+cday()+'.xlsx',XLSX.write(wb,{bookType:'xlsx',type:'array'}))}catch(x){toast(x.message)}};
+const a0=V.attrep;V.attrep=async function(){await a0();if(cur!=='attrep'||ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>HR data in Excel &amp; Google Sheet</b><p class="k">Employees, attendance, monthly summary and location log (last '+HR_LOC_DAYS+' days) are saved automatically to the cloud Excel (latest.xlsx + dated copy) and the Google Sheet. Sheet names start with "HR".</p><button class="b2" onclick="hrSend()">Send HR data now</button> <button class="b2" onclick="hrDown()">Download HR Excel</button></div>')};
+})();
+</script>
+<script>
+/* ===== ENGINEER REPORT PHOTOS -> Excel + Google Sheet (sheet "Engineer Photos": details, GPS, Google Maps link, photo link) ===== */
+(()=>{
+const PH={};const PH_DAYS=31536000; /* photo links stay valid for 1 year */
+const IST='Asia/Kolkata',fdt=t=>t?new Date(t).toLocaleString('en-IN',{timeZone:IST,hour12:true}):'';
+const all=()=>[].concat(...(S.ereports||[]).map(r=>(r.photos||[]).map(p=>({r,p}))));
+async function sign(id){if(PH[id])return;try{const t=await sbToken();const x=await fetch(SB_URL+'/storage/v1/object/sign/ereport-photos/'+encodeURIComponent(id+'.jpg'),{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:PH_DAYS})});const j=await x.json();if(j&&j.signedURL)PH[id]=SB_URL+'/storage/v1'+j.signedURL}catch(e){}}
+async function phLoad(){try{const ids=all().map(x=>x.p.id).filter(i=>!PH[i]);for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(sign))}catch(e){}}
+function phSheet(wb){const ar=typeof arx==='function'?arx:a=>a||'';
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Date','Engineer','Customer company','Area','Visit date','Photo no','Photo name','Uploaded by','Time','Taken','Latitude','Longitude','Google Maps','Photo link'],...all().map(({r,p},i)=>[p.at?new Date(p.at).toLocaleDateString('en-CA',{timeZone:IST}):'',r.owner,r.company,ar(r.area),fd(r.visit),(r.photos||[]).indexOf(p)+1,p.name||'',p.by||'',p.at?new Date(p.at).toLocaleTimeString('en-IN',{timeZone:IST,hour:'2-digit',minute:'2-digit',hour12:true}):'',p.taken||'',p.lat==null?'':p.lat,p.lon==null?'':p.lon,p.lat==null?'':'https://www.google.com/maps?q='+p.lat+','+p.lon,PH[p.id]||''])]),'Engineer Photos')}
+const c0=window.cwb;window.cwb=function(){const wb=c0();try{phSheet(wb)}catch(e){}return wb};
+const e0=window.cloudExcel;window.cloudExcel=async function(m){await phLoad();return e0(m)};
+const s0=window.cloudSheet;window.cloudSheet=async function(m){await phLoad();return s0(m)};
+const d0=window.cloudDown;window.cloudDown=async function(){await phLoad();return d0()};
+})();
+</script>
+<script>
+/* ===== ADMIN DELETE: attendance records, location points, engineer report photos (admin only; needs hr_delete_setup.sql once) ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const dateIn=()=>{const i=document.querySelector('#m input[type=date]');return i&&i.value};
+async function del(table,uid,d,label){
+ ask('Delete '+label+'? This cannot be undone.',async()=>{try{
+  const q=table==='crm_attendance'?'crm_attendance?user_id=eq.'+uid+'&day=eq.'+d
+   :'crm_locations?user_id=eq.'+uid+'&at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30';
+  const r=await sbRest(q,{method:'DELETE',headers:{Prefer:'return=representation'}});
+  if(Array.isArray(r)&&!r.length){toast('Nothing deleted. Run hr_delete_setup.sql once in Supabase SQL Editor.');return}
+  toast('Deleted'+(Array.isArray(r)?' ('+r.length+')':''));go(cur)}catch(x){toast(x.message)}})}
+window.hrDelAtt=(u,d,n)=>del('crm_attendance',u,d,'attendance of '+n+' on '+d);
+window.hrDelLoc=(u,d,n)=>del('crm_locations',u,d,'all location points of '+n+' on '+d);
+async function panel(kind){
+ if(!isAdm()||cur!==kind)return;const d=dateIn();if(!d)return;
+ let rows=[];try{rows=await sbRest(kind==='attend'?'crm_attendance?select=user_id,username&day=eq.'+d:'crm_locations?select=user_id&at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30')}catch(x){return}
+ if(cur!==kind)return;
+ const ids=[...new Set(rows.map(r=>r.user_id))],nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+ if(!ids.length)return;
+ $('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>Admin: delete '+(kind==='attend'?'attendance':'location points')+' – '+d+'</b><p>'+ids.map(id=>'<button class="bd" style="margin:3px" onclick="'+(kind==='attend'?'hrDelAtt':'hrDelLoc')+'(\''+id+'\',\''+d+'\',\''+nm(id).replace(/[\\\'"<>]/g,'')+'\')">Delete '+e(nm(id))+'</button>').join(' ')+'</p></div>')}
+const a0=V.attend;V.attend=async function(){await a0();panel('attend')};
+const l0=V.attloc;V.attloc=async function(){await l0();panel('attloc')};
+/* photos: delete button under each photo in the admin photo viewer */
+const v0=window.erpView;
+window.erpView=function(id){v0(id);if(!isAdm())return;
+ document.querySelectorAll('#mo img[data-pid]').forEach(im=>{const pid=im.getAttribute('data-pid'),box=im.closest('a').parentElement;
+  box.insertAdjacentHTML('beforeend','<button class="bd" style="margin-top:6px" onclick="hrDelPhoto('+id+',\''+pid+'\')">Delete photo</button>')})};
+window.hrDelPhoto=(rid,pid)=>ask('Delete this photo? This cannot be undone.',async()=>{
+ const r=erAll().find(x=>x.id==rid);if(!r)return;
+ try{await ERP.del(pid+'.jpg')}catch(x){}
+ r.photos=(r.photos||[]).filter(p=>String(p.id)!==String(pid));sv();toast('Photo deleted');
+ if(r.photos.length)erpView(rid);else{$('#mo').innerHTML='';go(cur)}});
+})();
+</script>
+<script>
+/* ===== ADMIN ATTENDANCE: edit / save / delete (admin only) ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const dayIn=()=>{const i=document.querySelector('#m input[type=date]');return i&&i.value};
+const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+const toLocal=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'Asia/Kolkata'}).replace(' ','T').slice(0,16):'';
+const toIso=v=>v?new Date(v+':00+05:30').toISOString():null;
+let cache={};
+window.__setAttCache=c=>{cache=c};
+window.attAdmClose=()=>{$('#mo').innerHTML=''};
+window.attAdmOpen=(uid,d)=>{
+ const r=cache[uid],name=nm(uid).replace(/[<>"']/g,'');
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:440px"><h3>${r?'Edit':'Add'} attendance</h3><p><b>${name}</b> – ${d}</p>
+ <p>Check in<br><input type="datetime-local" id="aaIn" value="${toLocal(r&&r.check_in)}" style="width:100%"></p>
+ <p>Check out<br><input type="datetime-local" id="aaOut" value="${toLocal(r&&r.check_out)}" style="width:100%"></p>
+ <p><button onclick="attAdmSave('${uid}','${d}')">💾 Save</button> ${r?`<button class="bd" onclick="attAdmClose();hrDelAtt('${uid}','${d}','${name}')">🗑 Delete</button> `:''}<button class="b2" onclick="attAdmClose()">Cancel</button></p></div></div>`};
+window.attAdmSave=async(uid,d)=>{
+ const i=toIso($('#aaIn').value),o=toIso($('#aaOut').value);
+ if(!i){toast('Enter check in time');return}
+ if(o&&new Date(o)<=new Date(i)){toast('Check out must be after check in');return}
+ try{
+  let res;
+  if(cache[uid]) res=await sbRest('crm_attendance?user_id=eq.'+uid+'&day=eq.'+d,{method:'PATCH',body:JSON.stringify({check_in:i,check_out:o}),headers:{Prefer:'return=representation'}});
+  else res=await sbRest('crm_attendance',{method:'POST',body:JSON.stringify({user_id:uid,username:nm(uid),day:d,check_in:i,check_out:o}),headers:{Prefer:'return=representation'}});
+  if(Array.isArray(res)&&!res.length){toast('Not saved. Run hr_edit_setup.sql once in Supabase SQL Editor.');return}
+  toast('Saved');attAdmClose();go(cur)
+ }catch(x){toast(/row-level|policy|permission/i.test(x.message)?'Not allowed. Run hr_edit_setup.sql once in Supabase SQL Editor.':x.message)}};
+async function panel(){
+ if(!isAdm()||cur!=='attend')return;const d=dayIn();if(!d)return;
+ let rows=[];try{rows=await sbRest('crm_attendance?select=*&day=eq.'+d)}catch(x){return}
+ if(cur!=='attend')return;
+ cache={};rows.forEach(r=>cache[r.user_id]=r);
+ const eng=USERS.filter(u=>u.r==='Engineer');if(!eng.length)return;
+ $('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>Admin: edit attendance – '+d+'</b><p>'+eng.map(u=>'<button class="b2" style="margin:3px" onclick="attAdmOpen(\''+u.id+'\',\''+d+'\')">'+(cache[u.id]?'✏️ Edit ':'➕ Add ')+(u.u+'').replace(/[<>&"]/g,'')+'</button>').join(' ')+'</p></div>')}
+const a0=V.attend;V.attend=async function(){await a0();panel()};
+})();
+</script>
+<script>
+/* ===== ADMIN: edit / save / delete inside Attendance report ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+const tIn=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'–';
+let R={};
+window.attRepEdit=k=>{const r=R[k];if(!r)return;const c={};c[r.user_id]=r;try{window.__setAttCache(c)}catch(x){}attAdmOpen(r.user_id,r.day)};
+window.attRepDel=k=>{const r=R[k];if(r)hrDelAtt(r.user_id,r.day,nm(r.user_id).replace(/[<>"'\\]/g,''))};
+async function panel(){
+ if(!isAdm()||cur!=='attrep')return;
+ const mi=document.querySelector('#m input[type=month]');if(!mi||!mi.value)return;
+ const mon=mi.value,[y,m]=mon.split('-').map(Number),last=new Date(y,m,0).getDate();
+ let rows=[];try{rows=await sbRest(`crm_attendance?select=*&day=gte.${mon}-01&day=lte.${mon}-${last}&order=day.desc,username`)}catch(x){return}
+ if(cur!=='attrep')return;
+ R={};rows.forEach((r,i)=>R[i]=r);
+ const body=rows.map((r,i)=>`<tr><td>${r.day}</td><td>${(r.username||nm(r.user_id)+'').replace(/[<>&"]/g,'')}</td><td>${tIn(r.check_in)}</td><td>${tIn(r.check_out)}</td><td><button class="b2" onclick="attRepEdit(${i})">✏️ Edit</button> <button class="bd" onclick="attRepDel(${i})">🗑 Delete</button></td></tr>`).join('');
+ document.querySelectorAll('#attAdmRep').forEach(x=>x.remove());
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c tw" id="attAdmRep" style="margin-top:14px"><b>Admin: edit / delete records – ${mon}</b><table><thead><tr><th>Date</th><th>Engineer</th><th>Check in</th><th>Check out</th><th>Action</th></tr></thead><tbody>${body||'<tr><td colspan="5">No records</td></tr>'}</tbody></table></div>`)}
+const a0=V.attrep;V.attrep=async function(){await a0.apply(this,arguments);panel()};
+})();
+</script>
+<script>
+/* ===== ADMIN: delete single location points in Location tracking ===== */
+(()=>{
+const isAdm=()=>{try{return !ME().eng}catch(x){return false}};
+const nm=id=>(USERS.find(u=>u.id===id)||{}).u||'user';
+const tIn=t=>new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+let P={};
+window.locDelOne=i=>{const p=P[i];if(!p)return;
+ ask('Delete this location point of '+nm(p.user_id).replace(/[<>"\']/g,'')+' at '+tIn(p.at)+'?',async()=>{try{
+  const r=await sbRest('crm_locations?user_id=eq.'+p.user_id+'&at=eq.'+encodeURIComponent(p.at),{method:'DELETE',headers:{Prefer:'return=representation'}});
+  if(Array.isArray(r)&&!r.length){toast('Nothing deleted. Run hr_fix_permissions.sql once in Supabase SQL Editor.');return}
+  toast('Deleted');go('attloc')}catch(x){toast(x.message)}})};
+const toLocal=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'Asia/Kolkata'}).replace(' ','T').slice(0,16):'';
+window.locEdit=i=>{const p=P[i];if(!p)return;
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:440px"><h3>Edit location point</h3><p><b>${(nm(p.user_id)+'').replace(/[<>&"]/g,'')}</b></p>
+ <p>Latitude<br><input id="leLat" type="number" step="any" value="${p.lat}" style="width:100%"></p>
+ <p>Longitude<br><input id="leLng" type="number" step="any" value="${p.lng}" style="width:100%"></p>
+ <p>Time<br><input id="leAt" type="datetime-local" value="${toLocal(p.at)}" style="width:100%"></p>
+ <p><button onclick="locSave(${i})">💾 Save</button> <button class="bd" onclick="$('#mo').innerHTML='';locDelOne(${i})">🗑 Delete</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`};
+window.locSave=async i=>{const p=P[i];if(!p)return;
+ const lat=parseFloat($('#leLat').value),lng=parseFloat($('#leLng').value),v=$('#leAt').value;
+ if(!(lat>=-90&&lat<=90)||!(lng>=-180&&lng<=180)||!v){toast('Enter valid latitude, longitude and time');return}
+ try{const r=await sbRest('crm_locations?user_id=eq.'+p.user_id+'&at=eq.'+encodeURIComponent(p.at),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({lat,lng,at:new Date(v+':00+05:30').toISOString()})});
+  if(Array.isArray(r)&&!r.length){toast('Not saved. Run hr_fix_permissions.sql once in Supabase SQL Editor.');return}
+  toast('Saved');$('#mo').innerHTML='';go('attloc')}catch(x){toast(x.message)}};
+window.locDelDay=d=>ask('Delete ALL location points of ALL engineers on '+d+'? This cannot be undone.',async()=>{try{
+  const r=await sbRest('crm_locations?at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30',{method:'DELETE',headers:{Prefer:'return=representation'}});
+  if(Array.isArray(r)&&!r.length){toast('Nothing deleted. Run hr_fix_permissions.sql once in Supabase SQL Editor.');return}
+  toast('Deleted ('+(r||[]).length+')');go('attloc')}catch(x){toast(x.message)}});
+async function panel(){
+ if(!isAdm()||cur!=='attloc')return;
+ const di=document.querySelector('#m input[type=date]');if(!di||!di.value)return;const d=di.value;
+ let pts=[];try{pts=await sbRest('crm_locations?select=*&order=at.desc&at=gte.'+d+'T00:00:00%2B05:30&at=lte.'+d+'T23:59:59%2B05:30')}catch(x){return}
+ if(cur!=='attloc'||!pts.length)return;
+ P={};pts.forEach((p,i)=>P[i]=p);
+ const body=pts.map((p,i)=>`<tr><td>${(nm(p.user_id)+'').replace(/[<>&"]/g,'')}</td><td>${tIn(p.at)}</td><td><a href="https://maps.google.com/?q=${p.lat},${p.lng}" target="_blank" rel="noopener">Map</a></td><td><button class="b2" onclick="locEdit(${i})">✏️ Edit</button> <button class="bd" onclick="locDelOne(${i})">🗑 Delete</button></td></tr>`).join('');
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c tw" style="margin-top:14px"><b>Admin: edit / delete points – ${d}</b> <button class="bd" style="margin-left:8px" onclick="locDelDay('${d}')">🗑 Delete ALL points of this day</button><table><thead><tr><th>Engineer</th><th>Time</th><th>Location</th><th>Action</th></tr></thead><tbody>${body}</tbody></table></div>`)}
+const a0=V.attloc;V.attloc=async function(){await a0.apply(this,arguments);panel()};
+})();
+</script>
+<script>
+/* ===== ENGINEER RULES: lead photos, no Excel/PDF/CSV downloads, admin-set display name ===== */
+(()=>{
+const mob=()=>{try{return MOB}catch(x){return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)}};
+const isEng=()=>{try{return ME().eng}catch(x){return false}};
+const esc=v=>String(v==null?'':v).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+/* 1) Engineers cannot download Excel / PDF / CSV (catalogues stay allowed) */
+['ex','xl','pl','csv','attCsv','attMonthCsv','cloudDown','hrDown','erExport'].forEach(n=>{
+ const f=window[n];if(typeof f!=='function')return;
+ window[n]=function(){if(isEng()){toast('Engineers cannot download Excel, PDF or CSV');return}return f.apply(this,arguments)}});
+if(typeof window.dl==='function'){const d0=window.dl;window.dl=function(){if(isEng()&&!window.PDFCAP){toast('Engineers cannot download PDF');return}return d0.apply(this,arguments)}}
+const BLK=/^(ex\(|erExport|attCsv|attMonthCsv|csv\(|cloudDown|hrDown)/;
+
+/* 2) Lead photos: camera on mobile, file upload on desktop */
+let LPH=[];const LMAX=5;
+const lphDraw=()=>{const b=document.getElementById('lph_pv');if(!b)return;
+ b.innerHTML=LPH.map((p,i)=>`<div style="position:relative;width:84px"><img src="${p.url}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)"><button type="button" class="bd" style="position:absolute;top:2px;right:2px;padding:0 6px;line-height:20px" onclick="lphRm(${i})">✕</button></div>`).join('')};
+window.lphRm=i=>{const p=LPH[i];if(p)URL.revokeObjectURL(p.url);LPH.splice(i,1);lphDraw()};
+window.lphPick=cam=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;if(cam)i.setAttribute('capture','environment');i.style.display='none';document.body.appendChild(i);
+ i.onchange=async()=>{const files=[...i.files];i.remove();let bad=0,full=false;
+  for(const f of files){if(LPH.length>=LMAX){full=true;break}
+   try{const g=(await erpGPS(f))||{lat:null,lon:null};const b=await erpShrink(f);
+    LPH.push({id:'ld'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob:b,url:URL.createObjectURL(b),name:f.name||'',lat:g.lat,lon:g.lon,at:Date.now()})}catch(x){bad++}}
+  lphDraw();if(bad)toast(bad+' photo(s) could not be read – use a normal JPG or PNG');else if(full)toast('Maximum '+LMAX+' photos per lead')};
+ i.click()};
+const e0=window.edit;
+window.edit=function(key,id){e0.apply(this,arguments);
+ if(key!=='leads')return;LPH.forEach(p=>URL.revokeObjectURL(p.url));LPH=[];
+ const box=document.querySelector('#mo .mb .f');if(!box||document.getElementById('lph_w'))return;
+ const l=id?S.leads.find(x=>x.id==id):null,n=l&&l.photos?l.photos.length:0;
+ box.insertAdjacentHTML('afterend',`<div id="lph_w" style="margin:12px 0"><b>📷 Lead photos</b> <span class="k">(visiting card, shop, board…)</span>${n?` <a onclick="lphView(${l.id})" style="cursor:pointer">saved: ${n} – view</a>`:''}
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${mob()?'<button type="button" onclick="lphPick(1)">📷 Take photo</button><button type="button" class="b2" onclick="lphPick(0)">🖼 Choose photo</button>':'<button type="button" class="b2" onclick="lphPick(0)">⬆ Upload photo</button>'}</div><div id="lph_pv" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>`)};
+const sav0=window.sav;
+window.sav=async function(key,id){
+ if(key!=='leads'||!LPH.length)return sav0.apply(this,arguments);
+ const ph=LPH.slice(),up=[];toast('Uploading photo…');
+ try{for(const p of ph){await ERP.put(p.id+'.jpg',p.blob);up.push(p.id)}}catch(x){up.forEach(i=>ERP.del(i+'.jpg'));toast('Photo upload failed: '+x.message);return}
+ const before=new Set(S.leads.map(x=>x.id));
+ sav0.call(this,key,id);
+ if(($('#mo')||{}).innerHTML){up.forEach(i=>ERP.del(i+'.jpg'));return}  /* form still open = not saved */
+ const l=id?S.leads.find(x=>x.id==id):S.leads.find(x=>!before.has(x.id));
+ if(l){l.photos=(l.photos||[]).concat(ph.map(p=>({id:p.id,name:p.name,by:ME().u,at:p.at,lat:p.lat,lon:p.lon})));sv();go(cur)}
+ ph.forEach(p=>URL.revokeObjectURL(p.url));LPH=[]};
+window.lphView=id=>{const l=S.leads.find(x=>x.id==id);if(!l)return;const ps=l.photos||[],can=!isEng()||l.owner===ME().u;
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:760px"><h3>Photos – ${esc(l.company)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">${ps.map(p=>`<div><a data-pid="${p.id}" style="display:block"><img data-pid="${p.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--bd)"></a><div class="k">${p.lat!=null&&p.lat!==''?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+(+p.lat)+','+(+p.lon)+'">📍 Map</a> · ':''}${esc(p.by||l.owner||'')}</div>${can?`<button class="bd" onclick="lphDel(${l.id},'${p.id}')">🗑 Delete</button>`:''}</div>`).join('')||'<p class="k">No photos</p>'}</div><p><button class="b2" onclick="$('#mo').innerHTML=''">Close</button></p></div></div>`;
+ ps.forEach(p=>erpUrl(p.id).then(u=>{const im=document.querySelector('#mo img[data-pid="'+p.id+'"]');if(!im||!u)return;im.src=u;const a=im.closest('a');a.href=u;a.target='_blank';a.rel='noopener'}))};
+window.lphDel=(id,pid)=>ask('Delete this photo?',()=>{const l=S.leads.find(x=>x.id==id);if(!l)return;l.photos=(l.photos||[]).filter(p=>p.id!==pid);ERP.del(pid+'.jpg');sv();go(cur);lphView(id)});
+
+/* 3) Admin sets engineer display name -> shown as "Good morning, <name>" */
+const ext0=window.ext;if(typeof ext0==='function'){window.ext=function(){ext0.apply(this,arguments);S.dn=S.dn||{}}}
+const dn=()=>{try{return (S.dn||{})[CU.u]||''}catch(x){return''}};
+window.dnSave=i=>{const u=USERS[i];if(!u||isEng())return;S.dn=S.dn||{};const v=(document.getElementById('dn_'+i).value||'').trim().slice(0,40);
+ if(v)S.dn[u.u]=v;else delete S.dn[u.u];sv();toast('Name saved')};
+const st0=V.settings;
+V.settings=function(){st0.apply(this,arguments);if(isEng())return;
+ const eng=USERS.map((u,i)=>[u,i]).filter(x=>x[0].r==='Engineer');
+ $('#m').insertAdjacentHTML('beforeend',`<h3>Engineer display names</h3><p class="k">The name you save here is shown to the engineer, e.g. “Good morning, Ravi”. Login username stays the same.</p><div class="c tw"><table><thead><tr><th>Username</th><th>Display name</th><th></th></tr></thead><tbody>${eng.map(([u,i])=>`<tr><td>${esc(u.u)}</td><td><input id="dn_${i}" value="${esc((S.dn||{})[u.u]||'')}" placeholder="Name to show" style="min-width:180px"></td><td class="r"><button onclick="dnSave(${i})">💾 Save</button></td></tr>`).join('')||'<tr><td colspan="3">No engineers yet</td></tr>'}</tbody></table></div>`)};
+
+/* DOM touch-ups (throttled) */
+let T=null;
+function touch(){T=null;
+ if(isEng())document.querySelectorAll('#m button[onclick]').forEach(b=>{if(BLK.test(b.getAttribute('onclick')))b.remove()});
+ const n=dn();
+ if(n&&typeof CU!=='undefined'&&CU){
+  const h=document.querySelector('#m .hero h1');if(h&&h.firstChild&&h.firstChild.nodeType===3){const t=h.firstChild.textContent;if(t.includes(', '+CU.u)&&!t.includes(', '+n))h.firstChild.textContent=t.replace(', '+CU.u,', '+n)}
+  const ub=document.getElementById('ub');if(ub){const tn=[...ub.childNodes].find(x=>x.nodeType===3);if(tn&&tn.textContent!==n)tn.textContent=n;const av=ub.querySelector('.av');if(av)av.textContent=n.charAt(0).toUpperCase()}}
+ if(typeof cur!=='undefined'&&cur==='leads')document.querySelectorAll('#tb tr').forEach(tr=>{if(tr.querySelector('.lphb'))return;
+  const b=[...tr.querySelectorAll('button[onclick]')].find(x=>/^edit\('leads',\d+\)/.test(x.getAttribute('onclick')));if(!b)return;
+  const id=+b.getAttribute('onclick').match(/,(\d+)\)/)[1],l=S.leads.find(x=>x.id==id);
+  if(l&&l.photos&&l.photos.length)b.insertAdjacentHTML('beforebegin','<button class="b2 lphb" onclick="lphView('+id+')">📷 '+l.photos.length+'</button> ')})}
+const M=document.getElementById('m'),U=document.getElementById('nav');
+const sched=()=>{if(!T)T=setTimeout(touch,60)};
+if(M)new MutationObserver(sched).observe(M,{childList:true,subtree:true});
+if(U)new MutationObserver(sched).observe(U,{childList:true});
+})();
+</script>
+<script>
+/* ===== ADMIN: change a user's login name (username) everywhere ===== */
+(()=>{
+const esc=v=>String(v==null?'':v).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+const KEYS=['owner','by','ab','from','assignee','uploaded_by'];
+function walk(o,a,b,d){if(!o||typeof o!=='object'||d>6)return 0;let n=0;
+ if(Array.isArray(o)){o.forEach(x=>{n+=walk(x,a,b,d+1)});return n}
+ for(const k of Object.keys(o)){const v=o[k];
+  if(KEYS.includes(k)&&v===a){o[k]=b;n++}
+  else if(k==='to'&&Array.isArray(v)){v.forEach((x,i)=>{if(x===a){v[i]=b;n++}})}
+  else if(v&&typeof v==='object')n+=walk(v,a,b,d+1)}
+ return n}
+window.unSave=i=>{const u=USERS[i];if(!u||ME().eng)return;
+ const nv=(document.getElementById('un_'+i).value||'').trim();
+ if(nv===u.u){toast('Same username');return}
+ if(!/^[A-Za-z0-9._-]{3,30}$/.test(nv)){toast('Username: 3–30 letters, numbers, . _ -');return}
+ if(USERS.some((x,j)=>j!==i&&String(x.u).toLowerCase()===nv.toLowerCase())){toast('That username is already used');return}
+ ask('Change username <b>'+esc(u.u)+'</b> to <b>'+esc(nv)+'</b>? Their leads and reports will move to the new name.',async()=>{
+  const old=u.u;
+  try{await sbRest('crm_users?id=eq.'+u.id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({username:nv})}).then(r=>{if(Array.isArray(r)&&!r.length)throw new Error('Not allowed. Check Supabase permission for crm_users.')})}
+  catch(x){toast(x.message);return}
+  u.u=nv;if(CU&&CU.id===u.id)CU.u=nv;
+  let n=0;try{Object.keys(S).forEach(k=>{if(k==='dn')return;n+=walk(S[k],old,nv,0)});
+   if(S.dn&&S.dn[old]!==undefined){S.dn[nv]=S.dn[old];delete S.dn[old]}sv()}catch(x){}
+  try{await sbRest('crm_attendance?user_id=eq.'+u.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({username:nv})})}catch(x){}
+  try{refreshUOPT()}catch(x){}
+  toast('Username changed ('+n+' records updated)');go('settings')})};
+const st1=V.settings;
+V.settings=function(){st1.apply(this,arguments);if(ME().eng)return;
+ $('#m').insertAdjacentHTML('beforeend',`<h3>Change username</h3><p class="k">Login is by email, so the person signs in the same way. Only the name shown in the CRM changes.</p><div class="c tw"><table><thead><tr><th>Current</th><th>New username</th><th></th></tr></thead><tbody>${USERS.map((u,i)=>`<tr><td>${esc(u.u)}</td><td><input id="un_${i}" value="${esc(u.u)}" autocapitalize="none" style="min-width:180px"></td><td class="r"><button onclick="unSave(${i})">💾 Save</button></td></tr>`).join('')}</tbody></table></div>`)};
+})();
+</script>
+<script>
+/* ===== ANNOUNCEMENT FIX: engineers can open Announcements + loud popup + repeating sound ===== */
+(()=>{
+/* 1) engineers were redirected to Leads because 'announce' was not in their allowed list */
+if(typeof ENGOK!=='undefined'&&!ENGOK.includes('announce'))ENGOK.push('announce');
+
+/* 2) stronger chime for announcements (normal notifications keep the short beep) */
+ntSound=function(strong){ntAudio();if(!AC)return;const t=AC.currentTime;
+ const seq=strong?[[784,0],[988,.2],[1175,.4],[988,.6],[1175,.8],[1568,1]]:[[880,0],[1175,.2],[880,.4]];
+ seq.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=strong?'triangle':'sine';o.frequency.value=f;o.connect(g);g.connect(AC.destination);
+  g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(strong?.9:.5,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.22);o.start(t+d);o.stop(t+d+.25)});
+ try{navigator.vibrate&&navigator.vibrate(strong?[300,120,300,120,300]:[200,100,200])}catch(x){}};
+
+/* 3) full-screen popup for engineers; sound repeats until they tap OK (max 6 times) */
+let ANT=null;
+function anStop(){clearInterval(ANT);ANT=null;const p=document.getElementById('anpop');if(p)p.remove()}
+function anPopup(list){if(!ME().eng)return;anStop();
+ const p=document.createElement('div');p.id='anpop';p.className='mo';p.style.zIndex=80;
+ p.innerHTML='<div class="mb" style="margin:auto;text-align:center"><div style="font-size:42px">📢</div><h3>New announcement</h3>'+
+  list.slice(0,3).map(n=>'<div style="white-space:pre-wrap;margin:10px 0;font-weight:600">'+e(n.t.replace(/^.*? – Announcement: /,''))+'</div><div class="k">From '+e((n.t.split(' – ')[0])||'Admin')+'</div>').join('<hr>')+
+  '<p style="margin-top:16px"><button onclick="anStop();go(\'announce\')">Open</button> <button class="b2" onclick="anStop()">OK</button></p></div>';
+ document.body.appendChild(p);
+ let n=0;const ring=()=>{if(!document.getElementById('anpop')||n++>=6){clearInterval(ANT);return}ntSound(true)};
+ setTimeout(ring,700);ANT=setInterval(ring,6000)}
+window.anStop=anStop;
+const dn0=devNotify;
+devNotify=function(list){try{dn0(list)}catch(x){}const a=list.filter(n=>n.k==='announce');if(a.length)anPopup(a)};
+
+/* 4) browsers block sound until the first tap: show a small chip for engineers until sound is unlocked */
+function anChip(){const c=document.getElementById('anchip');
+ if(!CU||!ME().eng||(AC&&AC.state==='running')){if(c)c.remove();return}
+ if(c)return;const d=document.createElement('div');d.id='anchip';d.textContent='🔊 Tap here to turn on announcement sound';
+ d.style.cssText='position:fixed;left:12px;bottom:44px;z-index:70;background:#2f6bff;color:#fff;padding:9px 13px;border-radius:22px;font-size:13px;cursor:pointer;box-shadow:0 6px 20px #0004';
+ d.onclick=()=>{ntAudio();setTimeout(()=>{ntSound();anChip()},200)};document.body.appendChild(d)}
+setInterval(anChip,2500);
+
+/* 5) engineers check the cloud more often so announcements arrive within ~10 seconds */
+setInterval(()=>{try{if(CU&&ME().eng)cloudPull()}catch(x){}},10000);
+})();
+</script>
+<script>
+/* ===== ANNOUNCEMENT FILE DOWNLOAD: works for engineers (phone + PC) ===== */
+anDl=async function(id,i){const r=(S.announce||[]).find(x=>x.id==id),f=r&&(r.files||[])[i];if(!f)return;
+ try{let blob;
+  if(f.data){blob=await (await fetch(f.data)).blob()}
+  else{const t=await sbToken(),res=await fetch(SB_URL+'/storage/v1/object/daily-excel/'+f.path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:SB_KEY,Authorization:'Bearer '+t}});
+   if(!res.ok)throw new Error(res.status===400||res.status===401||res.status===403||res.status===404?'no permission – admin must run announce_files_setup.sql once in Supabase':'status '+res.status);blob=await res.blob()}
+  blob=new Blob([blob],{type:f.type||blob.type||'application/octet-stream'});
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=f.name;a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000);toast('Downloading '+f.name)}
+ catch(x){toast('Download failed: '+x.message)}};
+</script>
+<script>
+/* ===== AUTO SOUND: unlock once, keep unlocked, play pending alert on first touch, system notification sound ===== */
+(()=>{
+let PEND=false,TT=null,T0=document.title;
+const run=()=>AC&&AC.state==='running';
+const unlock=()=>{try{ntAudio()}catch(x){}
+ try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(x){}
+ if(PEND){PEND=false;setTimeout(()=>{try{ntSound(true)}catch(x){}},200)}};
+['pointerdown','touchstart','keydown','click'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
+/* browsers suspend audio when the app goes to background: wake it again when the user returns */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{if(AC&&AC.state!=='running')AC.resume()}catch(x){}stopFlash()}});
+addEventListener('focus',()=>{try{if(AC&&AC.state!=='running')AC.resume()}catch(x){}});
+function stopFlash(){clearInterval(TT);TT=null;document.title=T0}
+function flash(){if(TT)return;let on=0;TT=setInterval(()=>{document.title=(on^=1)?'📢 New announcement!':T0},900)}
+const d1=devNotify;
+devNotify=function(list){d1(list);
+ if(list.some(n=>n.k==='announce')){if(!run())PEND=true;if(document.hidden)flash()}};
+/* chip wording */
+const c=()=>{const x=document.getElementById('anchip');if(x&&!/once/.test(x.textContent))x.textContent='🔊 Tap once to turn on sound & notifications'};
+setInterval(c,1000);
+})();
 </script>
 </body></html>
