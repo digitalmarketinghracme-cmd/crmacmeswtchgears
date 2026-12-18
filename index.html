@@ -695,7 +695,7 @@ V.catalogs=async()=>{const adm=!ME().eng;
 $('#m').innerHTML=`<h2>Catalogs</h2><div class="bar"><input id="cq" placeholder="Search catalogs…" value="${e(CQ)}" oninput="CQ=this.value;crows()">${adm?'<button onclick="cup()">⬆ Upload catalog</button><button class="b2" onclick="cmig()">☁ Move old catalogs</button>':''}</div><div class="g cg" id="cl"></div><p class="k" id="cc"></p>`;
 try{CL=await CDB.list()}catch(x){CL=[];toast('Catalogs: '+x.message)}crows()};
 function crows(){const adm=!ME().eng,q=CQ.toLowerCase(),r=CL.filter(m=>(m.title+' '+m.name).toLowerCase().includes(q)).sort((a,b)=>b.at-a.at),box=$('#cl');if(!box)return;
-box.innerHTML=r.map(m=>`<div class="c cat"><div class="ci">${cico(m)}</div><b>${e(m.title)}</b><div class="k">${csz(m.size)}<br>Added ${fd(m.date)} by ${e(m.by)}</div><div class="ca"><button onclick="cdl('${m.id}')">⬇ Download</button><button class="b2" onclick="csh('${m.id}')">📤 Share</button>${adm?`<button class="bd" onclick="cdel('${m.id}')">🗑 Delete</button>`:''}</div></div>`).join('');
+box.innerHTML=r.map(m=>`<div class="c cat"><div class="ci">${cico(m)}</div><b>${e(m.title)}</b><div class="k">${csz(m.size)}<br>Added ${fd(m.date)} by ${e(m.by)}</div><div class="ca"><button onclick="cdl('${m.id}')">⬇ Download</button><button class="b2" onclick="csh('${m.id}')">💬 Share / WhatsApp</button>${adm?`<button class="bd" onclick="cdel('${m.id}')">🗑 Delete</button>`:''}</div></div>`).join('');
 $('#cc').textContent=r.length?r.length+' catalog'+(r.length>1?'s':''):(CL.length?'No catalogs match your search.':(adm?'No catalogs yet. Tap “Upload catalog” to add the first one.':'No catalogs have been uploaded yet.'))}
 let CS=[];
 function cup(){if(ME().eng)return;CS=[];
@@ -2219,6 +2219,115 @@ async function panel(){
  const body=pts.map((p,i)=>`<tr><td>${(nm(p.user_id)+'').replace(/[<>&"]/g,'')}</td><td>${tIn(p.at)}</td><td><a href="https://maps.google.com/?q=${p.lat},${p.lng}" target="_blank" rel="noopener">Map</a></td><td><button class="b2" onclick="locEdit(${i})">✏️ Edit</button> <button class="bd" onclick="locDelOne(${i})">🗑 Delete</button></td></tr>`).join('');
  $('#m').insertAdjacentHTML('beforeend',`<div class="c tw" style="margin-top:14px"><b>Admin: edit / delete points – ${d}</b> <button class="bd" style="margin-left:8px" onclick="locDelDay('${d}')">🗑 Delete ALL points of this day</button><table><thead><tr><th>Engineer</th><th>Time</th><th>Location</th><th>Action</th></tr></thead><tbody>${body}</tbody></table></div>`)}
 const a0=V.attloc;V.attloc=async function(){await a0.apply(this,arguments);panel()};
+})();
+</script>
+<script>
+/* ===== ENGINEER RULES: lead photos, no Excel/PDF/CSV downloads, admin-set display name ===== */
+(()=>{
+const mob=()=>{try{return MOB}catch(x){return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)}};
+const isEng=()=>{try{return ME().eng}catch(x){return false}};
+const esc=v=>String(v==null?'':v).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+/* 1) Engineers cannot download Excel / PDF / CSV (catalogues stay allowed) */
+['ex','xl','pl','csv','attCsv','attMonthCsv','cloudDown','hrDown','erExport'].forEach(n=>{
+ const f=window[n];if(typeof f!=='function')return;
+ window[n]=function(){if(isEng()){toast('Engineers cannot download Excel, PDF or CSV');return}return f.apply(this,arguments)}});
+if(typeof window.dl==='function'){const d0=window.dl;window.dl=function(){if(isEng()&&!window.PDFCAP){toast('Engineers cannot download PDF');return}return d0.apply(this,arguments)}}
+const BLK=/^(ex\(|erExport|attCsv|attMonthCsv|csv\(|cloudDown|hrDown)/;
+
+/* 2) Lead photos: camera on mobile, file upload on desktop */
+let LPH=[];const LMAX=5;
+const lphDraw=()=>{const b=document.getElementById('lph_pv');if(!b)return;
+ b.innerHTML=LPH.map((p,i)=>`<div style="position:relative;width:84px"><img src="${p.url}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)"><button type="button" class="bd" style="position:absolute;top:2px;right:2px;padding:0 6px;line-height:20px" onclick="lphRm(${i})">✕</button></div>`).join('')};
+window.lphRm=i=>{const p=LPH[i];if(p)URL.revokeObjectURL(p.url);LPH.splice(i,1);lphDraw()};
+window.lphPick=cam=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;if(cam)i.setAttribute('capture','environment');i.style.display='none';document.body.appendChild(i);
+ i.onchange=async()=>{const files=[...i.files];i.remove();let bad=0,full=false;
+  for(const f of files){if(LPH.length>=LMAX){full=true;break}
+   try{const g=(await erpGPS(f))||{lat:null,lon:null};const b=await erpShrink(f);
+    LPH.push({id:'ld'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob:b,url:URL.createObjectURL(b),name:f.name||'',lat:g.lat,lon:g.lon,at:Date.now()})}catch(x){bad++}}
+  lphDraw();if(bad)toast(bad+' photo(s) could not be read – use a normal JPG or PNG');else if(full)toast('Maximum '+LMAX+' photos per lead')};
+ i.click()};
+const e0=window.edit;
+window.edit=function(key,id){e0.apply(this,arguments);
+ if(key!=='leads')return;LPH.forEach(p=>URL.revokeObjectURL(p.url));LPH=[];
+ const box=document.querySelector('#mo .mb .f');if(!box||document.getElementById('lph_w'))return;
+ const l=id?S.leads.find(x=>x.id==id):null,n=l&&l.photos?l.photos.length:0;
+ box.insertAdjacentHTML('afterend',`<div id="lph_w" style="margin:12px 0"><b>📷 Lead photos</b> <span class="k">(visiting card, shop, board…)</span>${n?` <a onclick="lphView(${l.id})" style="cursor:pointer">saved: ${n} – view</a>`:''}
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${mob()?'<button type="button" onclick="lphPick(1)">📷 Take photo</button><button type="button" class="b2" onclick="lphPick(0)">🖼 Choose photo</button>':'<button type="button" class="b2" onclick="lphPick(0)">⬆ Upload photo</button>'}</div><div id="lph_pv" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>`)};
+const sav0=window.sav;
+window.sav=async function(key,id){
+ if(key!=='leads'||!LPH.length)return sav0.apply(this,arguments);
+ const ph=LPH.slice(),up=[];toast('Uploading photo…');
+ try{for(const p of ph){await ERP.put(p.id+'.jpg',p.blob);up.push(p.id)}}catch(x){up.forEach(i=>ERP.del(i+'.jpg'));toast('Photo upload failed: '+x.message);return}
+ const before=new Set(S.leads.map(x=>x.id));
+ sav0.call(this,key,id);
+ if(($('#mo')||{}).innerHTML){up.forEach(i=>ERP.del(i+'.jpg'));return}  /* form still open = not saved */
+ const l=id?S.leads.find(x=>x.id==id):S.leads.find(x=>!before.has(x.id));
+ if(l){l.photos=(l.photos||[]).concat(ph.map(p=>({id:p.id,name:p.name,by:ME().u,at:p.at,lat:p.lat,lon:p.lon})));sv();go(cur)}
+ ph.forEach(p=>URL.revokeObjectURL(p.url));LPH=[]};
+window.lphView=id=>{const l=S.leads.find(x=>x.id==id);if(!l)return;const ps=l.photos||[],can=!isEng()||l.owner===ME().u;
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:760px"><h3>Photos – ${esc(l.company)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">${ps.map(p=>`<div><a data-pid="${p.id}" style="display:block"><img data-pid="${p.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--bd)"></a><div class="k">${p.lat!=null&&p.lat!==''?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+(+p.lat)+','+(+p.lon)+'">📍 Map</a> · ':''}${esc(p.by||l.owner||'')}</div>${can?`<button class="bd" onclick="lphDel(${l.id},'${p.id}')">🗑 Delete</button>`:''}</div>`).join('')||'<p class="k">No photos</p>'}</div><p><button class="b2" onclick="$('#mo').innerHTML=''">Close</button></p></div></div>`;
+ ps.forEach(p=>erpUrl(p.id).then(u=>{const im=document.querySelector('#mo img[data-pid="'+p.id+'"]');if(!im||!u)return;im.src=u;const a=im.closest('a');a.href=u;a.target='_blank';a.rel='noopener'}))};
+window.lphDel=(id,pid)=>ask('Delete this photo?',()=>{const l=S.leads.find(x=>x.id==id);if(!l)return;l.photos=(l.photos||[]).filter(p=>p.id!==pid);ERP.del(pid+'.jpg');sv();go(cur);lphView(id)});
+
+/* 3) Admin sets engineer display name -> shown as "Good morning, <name>" */
+const ext0=window.ext;if(typeof ext0==='function'){window.ext=function(){ext0.apply(this,arguments);S.dn=S.dn||{}}}
+const dn=()=>{try{return (S.dn||{})[CU.u]||''}catch(x){return''}};
+window.dnSave=i=>{const u=USERS[i];if(!u||isEng())return;S.dn=S.dn||{};const v=(document.getElementById('dn_'+i).value||'').trim().slice(0,40);
+ if(v)S.dn[u.u]=v;else delete S.dn[u.u];sv();toast('Name saved')};
+const st0=V.settings;
+V.settings=function(){st0.apply(this,arguments);if(isEng())return;
+ const eng=USERS.map((u,i)=>[u,i]).filter(x=>x[0].r==='Engineer');
+ $('#m').insertAdjacentHTML('beforeend',`<h3>Engineer display names</h3><p class="k">The name you save here is shown to the engineer, e.g. “Good morning, Ravi”. Login username stays the same.</p><div class="c tw"><table><thead><tr><th>Username</th><th>Display name</th><th></th></tr></thead><tbody>${eng.map(([u,i])=>`<tr><td>${esc(u.u)}</td><td><input id="dn_${i}" value="${esc((S.dn||{})[u.u]||'')}" placeholder="Name to show" style="min-width:180px"></td><td class="r"><button onclick="dnSave(${i})">💾 Save</button></td></tr>`).join('')||'<tr><td colspan="3">No engineers yet</td></tr>'}</tbody></table></div>`)};
+
+/* DOM touch-ups (throttled) */
+let T=null;
+function touch(){T=null;
+ if(isEng())document.querySelectorAll('#m button[onclick]').forEach(b=>{if(BLK.test(b.getAttribute('onclick')))b.remove()});
+ const n=dn();
+ if(n&&typeof CU!=='undefined'&&CU){
+  const h=document.querySelector('#m .hero h1');if(h&&h.firstChild&&h.firstChild.nodeType===3){const t=h.firstChild.textContent;if(t.includes(', '+CU.u)&&!t.includes(', '+n))h.firstChild.textContent=t.replace(', '+CU.u,', '+n)}
+  const ub=document.getElementById('ub');if(ub){const tn=[...ub.childNodes].find(x=>x.nodeType===3);if(tn&&tn.textContent!==n)tn.textContent=n;const av=ub.querySelector('.av');if(av)av.textContent=n.charAt(0).toUpperCase()}}
+ if(typeof cur!=='undefined'&&cur==='leads')document.querySelectorAll('#tb tr').forEach(tr=>{if(tr.querySelector('.lphb'))return;
+  const b=[...tr.querySelectorAll('button[onclick]')].find(x=>/^edit\('leads',\d+\)/.test(x.getAttribute('onclick')));if(!b)return;
+  const id=+b.getAttribute('onclick').match(/,(\d+)\)/)[1],l=S.leads.find(x=>x.id==id);
+  if(l&&l.photos&&l.photos.length)b.insertAdjacentHTML('beforebegin','<button class="b2 lphb" onclick="lphView('+id+')">📷 '+l.photos.length+'</button> ')})}
+const M=document.getElementById('m'),U=document.getElementById('nav');
+const sched=()=>{if(!T)T=setTimeout(touch,60)};
+if(M)new MutationObserver(sched).observe(M,{childList:true,subtree:true});
+if(U)new MutationObserver(sched).observe(U,{childList:true});
+})();
+</script>
+<script>
+/* ===== ADMIN: change a user's login name (username) everywhere ===== */
+(()=>{
+const esc=v=>String(v==null?'':v).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+const KEYS=['owner','by','ab','from','assignee','uploaded_by'];
+function walk(o,a,b,d){if(!o||typeof o!=='object'||d>6)return 0;let n=0;
+ if(Array.isArray(o)){o.forEach(x=>{n+=walk(x,a,b,d+1)});return n}
+ for(const k of Object.keys(o)){const v=o[k];
+  if(KEYS.includes(k)&&v===a){o[k]=b;n++}
+  else if(k==='to'&&Array.isArray(v)){v.forEach((x,i)=>{if(x===a){v[i]=b;n++}})}
+  else if(v&&typeof v==='object')n+=walk(v,a,b,d+1)}
+ return n}
+window.unSave=i=>{const u=USERS[i];if(!u||ME().eng)return;
+ const nv=(document.getElementById('un_'+i).value||'').trim();
+ if(nv===u.u){toast('Same username');return}
+ if(!/^[A-Za-z0-9._-]{3,30}$/.test(nv)){toast('Username: 3–30 letters, numbers, . _ -');return}
+ if(USERS.some((x,j)=>j!==i&&String(x.u).toLowerCase()===nv.toLowerCase())){toast('That username is already used');return}
+ ask('Change username <b>'+esc(u.u)+'</b> to <b>'+esc(nv)+'</b>? Their leads and reports will move to the new name.',async()=>{
+  const old=u.u;
+  try{await sbRest('crm_users?id=eq.'+u.id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({username:nv})}).then(r=>{if(Array.isArray(r)&&!r.length)throw new Error('Not allowed. Check Supabase permission for crm_users.')})}
+  catch(x){toast(x.message);return}
+  u.u=nv;if(CU&&CU.id===u.id)CU.u=nv;
+  let n=0;try{Object.keys(S).forEach(k=>{if(k==='dn')return;n+=walk(S[k],old,nv,0)});
+   if(S.dn&&S.dn[old]!==undefined){S.dn[nv]=S.dn[old];delete S.dn[old]}sv()}catch(x){}
+  try{await sbRest('crm_attendance?user_id=eq.'+u.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({username:nv})})}catch(x){}
+  try{refreshUOPT()}catch(x){}
+  toast('Username changed ('+n+' records updated)');go('settings')})};
+const st1=V.settings;
+V.settings=function(){st1.apply(this,arguments);if(ME().eng)return;
+ $('#m').insertAdjacentHTML('beforeend',`<h3>Change username</h3><p class="k">Login is by email, so the person signs in the same way. Only the name shown in the CRM changes.</p><div class="c tw"><table><thead><tr><th>Current</th><th>New username</th><th></th></tr></thead><tbody>${USERS.map((u,i)=>`<tr><td>${esc(u.u)}</td><td><input id="un_${i}" value="${esc(u.u)}" autocapitalize="none" style="min-width:180px"></td><td class="r"><button onclick="unSave(${i})">💾 Save</button></td></tr>`).join('')}</tbody></table></div>`)};
 })();
 </script>
 </body></html>
