@@ -2330,4 +2330,44 @@ V.settings=function(){st1.apply(this,arguments);if(ME().eng)return;
  $('#m').insertAdjacentHTML('beforeend',`<h3>Change username</h3><p class="k">Login is by email, so the person signs in the same way. Only the name shown in the CRM changes.</p><div class="c tw"><table><thead><tr><th>Current</th><th>New username</th><th></th></tr></thead><tbody>${USERS.map((u,i)=>`<tr><td>${esc(u.u)}</td><td><input id="un_${i}" value="${esc(u.u)}" autocapitalize="none" style="min-width:180px"></td><td class="r"><button onclick="unSave(${i})">💾 Save</button></td></tr>`).join('')}</tbody></table></div>`)};
 })();
 </script>
+<script>
+/* ===== ANNOUNCEMENT FIX: engineers can open Announcements + loud popup + repeating sound ===== */
+(()=>{
+/* 1) engineers were redirected to Leads because 'announce' was not in their allowed list */
+if(typeof ENGOK!=='undefined'&&!ENGOK.includes('announce'))ENGOK.push('announce');
+
+/* 2) stronger chime for announcements (normal notifications keep the short beep) */
+ntSound=function(strong){ntAudio();if(!AC)return;const t=AC.currentTime;
+ const seq=strong?[[784,0],[988,.2],[1175,.4],[988,.6],[1175,.8],[1568,1]]:[[880,0],[1175,.2],[880,.4]];
+ seq.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=strong?'triangle':'sine';o.frequency.value=f;o.connect(g);g.connect(AC.destination);
+  g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(strong?.9:.5,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.22);o.start(t+d);o.stop(t+d+.25)});
+ try{navigator.vibrate&&navigator.vibrate(strong?[300,120,300,120,300]:[200,100,200])}catch(x){}};
+
+/* 3) full-screen popup for engineers; sound repeats until they tap OK (max 6 times) */
+let ANT=null;
+function anStop(){clearInterval(ANT);ANT=null;const p=document.getElementById('anpop');if(p)p.remove()}
+function anPopup(list){if(!ME().eng)return;anStop();
+ const p=document.createElement('div');p.id='anpop';p.className='mo';p.style.zIndex=80;
+ p.innerHTML='<div class="mb" style="margin:auto;text-align:center"><div style="font-size:42px">📢</div><h3>New announcement</h3>'+
+  list.slice(0,3).map(n=>'<div style="white-space:pre-wrap;margin:10px 0;font-weight:600">'+e(n.t.replace(/^.*? – Announcement: /,''))+'</div><div class="k">From '+e((n.t.split(' – ')[0])||'Admin')+'</div>').join('<hr>')+
+  '<p style="margin-top:16px"><button onclick="anStop();go(\'announce\')">Open</button> <button class="b2" onclick="anStop()">OK</button></p></div>';
+ document.body.appendChild(p);
+ let n=0;const ring=()=>{if(!document.getElementById('anpop')||n++>=6){clearInterval(ANT);return}ntSound(true)};
+ setTimeout(ring,700);ANT=setInterval(ring,6000)}
+window.anStop=anStop;
+const dn0=devNotify;
+devNotify=function(list){try{dn0(list)}catch(x){}const a=list.filter(n=>n.k==='announce');if(a.length)anPopup(a)};
+
+/* 4) browsers block sound until the first tap: show a small chip for engineers until sound is unlocked */
+function anChip(){const c=document.getElementById('anchip');
+ if(!CU||!ME().eng||(AC&&AC.state==='running')){if(c)c.remove();return}
+ if(c)return;const d=document.createElement('div');d.id='anchip';d.textContent='🔊 Tap here to turn on announcement sound';
+ d.style.cssText='position:fixed;left:12px;bottom:44px;z-index:70;background:#2f6bff;color:#fff;padding:9px 13px;border-radius:22px;font-size:13px;cursor:pointer;box-shadow:0 6px 20px #0004';
+ d.onclick=()=>{ntAudio();setTimeout(()=>{ntSound();anChip()},200)};document.body.appendChild(d)}
+setInterval(anChip,2500);
+
+/* 5) engineers check the cloud more often so announcements arrive within ~10 seconds */
+setInterval(()=>{try{if(CU&&ME().eng)cloudPull()}catch(x){}},10000);
+})();
+</script>
 </body></html>
