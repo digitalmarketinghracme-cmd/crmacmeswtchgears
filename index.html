@@ -2034,64 +2034,40 @@ rep.insertAdjacentHTML('afterend','<a class="hrc" data-k="attloc" onclick="go(\'
 })();
 </script>
 <script>
-/* ===== ATTENDANCE PHOTOS + EXCEL WITH PHOTOS ===== */
+/* ===== HR DATA -> EXCEL + GOOGLE SHEET (employees, attendance, monthly summary, location log) ===== */
 (()=>{
-const ist=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
-const tm=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'';
-const pname=(uid,day,io)=>'att-'+uid+'-'+day+'-'+io+'.jpg';
-let working=false;
-function takePhoto(io,next){
- if(working)return;
- const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','user');i.style.display='none';
- i.onchange=async()=>{const f=i.files[0];i.remove();if(!f)return;working=true;toast('Uploading photo… please wait');
-  try{const b=await erpShrink(f),n=pname(CU.id,ist(),io);await ERP.del(n);
-   try{await ERP.put(n,b)}catch(x){if(!/exist|duplicate/i.test(x.message))throw x}
-   working=false;next()}
-  catch(x){working=false;toast('Photo upload failed: '+x.message)}};
- document.body.appendChild(i);i.click();
-}
-const inFn=window.attIn,outFn=window.attOut;
-window.attIn=()=>takePhoto('in',inFn);
-window.attOut=()=>takePhoto('out',outFn);
-
-const loadXL=()=>window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=ok;s.onerror=()=>no(new Error('Excel library not loaded – check internet'));document.head.appendChild(s)});
-const toURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
-async function excel(from,to,everyone,btn){
- btn.disabled=true;toast('Preparing Excel with photos…');
- try{
-  await loadXL();
-  const rows=await sbRest('crm_attendance?select=*&day=gte.'+from+'&day=lte.'+to+'&order=day,username');
-  const list=everyone?USERS.filter(u=>u.r==='Engineer').map(u=>rows.find(r=>r.user_id===u.id)||{day:from,username:u.u}):rows;
-  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Attendance');
-  ws.columns=[['Date',13],['Engineer',20],['Check in',11],['Check out',11],['Hours',10],['Check-in photo',18],['Check-out photo',18]].map(([header,width])=>({header,width}));
-  ws.getRow(1).font={bold:true};
-  for(const r of list){
-   const m=r.check_out?Math.floor((new Date(r.check_out)-new Date(r.check_in))/60000):null;
-   const row=ws.addRow([fd(r.day),r.username,r.check_in?tm(r.check_in):'Not checked in',tm(r.check_out),m==null?'':Math.floor(m/60)+'h '+m%60+'m']);
-   row.alignment={vertical:'middle'};
-   if(!r.user_id)continue;
-   for(const [io,col,has] of [['in',5,r.check_in],['out',6,r.check_out]]){
-    if(!has)continue;
-    const b=await ERP.get(pname(r.user_id,r.day,io)).catch(()=>null);
-    if(!b){row.getCell(col+1).value='No photo';continue}
-    const url=await toURL(b),im=await createImageBitmap(b),k=Math.min(115/im.width,100/im.height);
-    row.height=80;
-    ws.addImage(wb.addImage({base64:url,extension:'jpeg'}),{tl:{col:col+.05,row:row.number-1+.03},ext:{width:im.width*k,height:im.height*k}});
-   }
-  }
-  await savef('attendance-photos-'+(from===to?from:from.slice(0,7))+'.xlsx',new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
- }catch(x){toast('Excel failed: '+x.message)}
- btn.disabled=false;
-}
-/* add the button on the HR screens, also after the date / month is changed */
-new MutationObserver(()=>{
- if((cur!=='attend'&&cur!=='attrep')||ME().eng)return;
- const bar=document.querySelector('#m .bar');if(!bar||bar.querySelector('.attx'))return;
- const b=document.createElement('button');b.className='attx';b.textContent='📷 Excel with photos';
- b.onclick=()=>{const v=bar.querySelector('input').value;if(cur==='attend')return excel(v,v,true,b);
-  const [y,m]=v.split('-').map(Number);excel(v+'-01',v+'-'+new Date(y,m,0).getDate(),false,b)};
- bar.appendChild(b);
-}).observe(document.getElementById('m'),{childList:true,subtree:true});
+const HR_LOC_DAYS=7; /* how many days of GPS points go into Excel / Google Sheet */
+const HRC={att:[],loc:[],at:0,sig:'',sent:''};
+const IST='Asia/Kolkata';
+const dIST=t=>t?new Date(t).toLocaleDateString('en-CA',{timeZone:IST}):'';
+const tIST=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:IST,hour:'2-digit',minute:'2-digit',hour12:true}):'';
+const hrsN=r=>r&&r.check_out?Math.round((new Date(r.check_out)-new Date(r.check_in))/36000)/100:'';
+const uname=r=>r.username||((USERS.find(u=>u.id===r.user_id)||{}).u)||'';
+async function pageAll(q){let out=[],off=0;for(;;){const rows=await sbRest(q+'&limit=1000&offset='+off);out=out.concat(rows);if(rows.length<1000||off>50000)break;off+=1000}return out}
+async function hrLoad(force){
+ if(!force&&Date.now()-HRC.at<20000)return;
+ try{HRC.att=await pageAll('crm_attendance?select=*&order=day.desc,username')}catch(x){}
+ try{HRC.loc=await pageAll('crm_locations?select=*&order=at.desc&at=gte.'+encodeURIComponent(new Date(Date.now()-HR_LOC_DAYS*864e5).toISOString()))}catch(x){}
+ HRC.at=Date.now();HRC.sig=HRC.att.length+'/'+HRC.att.filter(r=>r.check_out).length+'/'+HRC.loc.length}
+function hrSheets(wb){
+ const add=(n,h,r)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h,...r]),n),f=(v,t)=>t==='date'?fd(v):(v??''),today=dIST(Date.now()),att=HRC.att||[];
+ add('HR Employees',EF.map(x=>x[1]),(S.employees||[]).map(r=>EF.map(x=>f(r[x[0]],x[2]))));
+ add('HR Attendance',['Date','Engineer','Check in','Check out','Hours','Status'],att.map(r=>[r.day,uname(r),tIST(r.check_in),tIST(r.check_out),hrsN(r),r.check_out?'Completed':(r.day===today?'Working':'No check out')]));
+ const m={};att.forEach(r=>{const mon=String(r.day).slice(0,7),n=uname(r),o=m[mon+'|'+n]=m[mon+'|'+n]||{mon,n,d:0,h:0,c:0,x:0};o.d++;if(r.check_out){o.c++;o.h+=+hrsN(r)||0}else if(r.day<today)o.x++});
+ add('HR Attendance Summary',['Month','Engineer','Days present','Total hours','Average hours per day','Missed check out'],Object.values(m).sort((a,b)=>a.mon<b.mon?1:a.mon>b.mon?-1:a.n.localeCompare(b.n)).map(o=>[o.mon,o.n,o.d,Math.round(o.h*100)/100,o.c?Math.round(o.h/o.c*100)/100:'',o.x]));
+ add('HR Location Log',['Date','Time','Engineer','Latitude','Longitude','Accuracy (m)','Google Maps'],(HRC.loc||[]).map(p=>[dIST(p.at),tIST(p.at),uname(p),p.lat,p.lng,p.acc==null?'':Math.round(p.acc),'https://www.google.com/maps?q='+p.lat+','+p.lng]))}
+/* HR sheets go into the same workbook that already goes to Google Sheet + latest.xlsx + dated Excel */
+const cwb0=window.cwb;window.cwb=function(){const wb=cwb0();try{hrSheets(wb)}catch(x){}return wb};
+const ce0=window.cloudExcel;window.cloudExcel=async function(m){await hrLoad();const r=await ce0(m);HRC.sent=HRC.sig;return r};
+const cs0=window.cloudSheet;window.cloudSheet=async function(m){await hrLoad();return cs0(m)};
+const cd0=window.cloudDown;window.cloudDown=async function(){await hrLoad(true);return cd0()};
+/* attendance / location are not in crm_data, so an admin session checks every 2 minutes and re-saves Excel + Google Sheet when something new came in */
+let busy=false;
+async function hrSync(){if(busy)return;try{if(!CON||!SBS||!CU||ME().eng)return;busy=true;await hrLoad(true);if(HRC.sig!==HRC.sent)await cloudExcel()}catch(x){}busy=false}
+setInterval(hrSync,120000);setTimeout(hrSync,15000);
+window.hrSend=async()=>{toast('Sending HR data…');try{await hrLoad(true);await cloudExcel(1);await cloudSheet(1)}catch(x){toast(x.message)}};
+window.hrDown=async()=>{if(!window.XLSX){toast('Excel library did not load');return}try{await hrLoad(true);const wb=XLSX.utils.book_new();hrSheets(wb);savef('ACME-HR-'+cday()+'.xlsx',XLSX.write(wb,{bookType:'xlsx',type:'array'}))}catch(x){toast(x.message)}};
+const a0=V.attrep;V.attrep=async function(){await a0();if(cur!=='attrep'||ME().eng)return;$('#m').insertAdjacentHTML('beforeend','<div class="c" style="margin-top:14px"><b>HR data in Excel &amp; Google Sheet</b><p class="k">Employees, attendance, monthly summary and location log (last '+HR_LOC_DAYS+' days) are saved automatically to the cloud Excel (latest.xlsx + dated copy) and the Google Sheet. Sheet names start with "HR".</p><button class="b2" onclick="hrSend()">Send HR data now</button> <button class="b2" onclick="hrDown()">Download HR Excel</button></div>')};
 })();
 </script>
 </body></html>
