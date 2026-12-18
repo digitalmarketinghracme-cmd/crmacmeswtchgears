@@ -2370,4 +2370,38 @@ setInterval(anChip,2500);
 setInterval(()=>{try{if(CU&&ME().eng)cloudPull()}catch(x){}},10000);
 })();
 </script>
+<script>
+/* ===== ANNOUNCEMENT FILE DOWNLOAD: works for engineers (phone + PC) ===== */
+anDl=async function(id,i){const r=(S.announce||[]).find(x=>x.id==id),f=r&&(r.files||[])[i];if(!f)return;
+ try{let blob;
+  if(f.data){blob=await (await fetch(f.data)).blob()}
+  else{const t=await sbToken(),res=await fetch(SB_URL+'/storage/v1/object/daily-excel/'+f.path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:SB_KEY,Authorization:'Bearer '+t}});
+   if(!res.ok)throw new Error(res.status===400||res.status===401||res.status===403||res.status===404?'no permission – admin must run announce_files_setup.sql once in Supabase':'status '+res.status);blob=await res.blob()}
+  blob=new Blob([blob],{type:f.type||blob.type||'application/octet-stream'});
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=f.name;a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000);toast('Downloading '+f.name)}
+ catch(x){toast('Download failed: '+x.message)}};
+</script>
+<script>
+/* ===== AUTO SOUND: unlock once, keep unlocked, play pending alert on first touch, system notification sound ===== */
+(()=>{
+let PEND=false,TT=null,T0=document.title;
+const run=()=>AC&&AC.state==='running';
+const unlock=()=>{try{ntAudio()}catch(x){}
+ try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(x){}
+ if(PEND){PEND=false;setTimeout(()=>{try{ntSound(true)}catch(x){}},200)}};
+['pointerdown','touchstart','keydown','click'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
+/* browsers suspend audio when the app goes to background: wake it again when the user returns */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{if(AC&&AC.state!=='running')AC.resume()}catch(x){}stopFlash()}});
+addEventListener('focus',()=>{try{if(AC&&AC.state!=='running')AC.resume()}catch(x){}});
+function stopFlash(){clearInterval(TT);TT=null;document.title=T0}
+function flash(){if(TT)return;let on=0;TT=setInterval(()=>{document.title=(on^=1)?'📢 New announcement!':T0},900)}
+const d1=devNotify;
+devNotify=function(list){d1(list);
+ if(list.some(n=>n.k==='announce')){if(!run())PEND=true;if(document.hidden)flash()}};
+/* chip wording */
+const c=()=>{const x=document.getElementById('anchip');if(x&&!/once/.test(x.textContent))x.textContent='🔊 Tap once to turn on sound & notifications'};
+setInterval(c,1000);
+})();
+</script>
 </body></html>
