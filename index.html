@@ -1384,13 +1384,22 @@ Chennai-600001
 https://acmeswitchgears.in/
 acmekinco@gmail.com
 For Quotations / Query WhatsApp +91 81110 09954`;
+/* ===== INTRO MAIL: both Kinco catalogues attached as one PDF ===== */
+async function introMail(to,subject,body){
+ const all=await CDB.list(),pick=re=>all.find(m=>re.test(m.name)),files=[pick(/^kinco[ _()\d-]*\.pdf$/i),pick(/^kinco[ _-]*catalog.*\.pdf$/i)];
+ if(files.some(f=>!f))throw new Error('Upload both KINCO_CATALOG and Kinco.pdf in Catalogs');
+ if(!window.PDFLib)await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';x.onload=ok;x.onerror=()=>no(new Error('Check your internet connection'));document.head.appendChild(x)});
+ const out=await PDFLib.PDFDocument.create();
+ for(const m of files){const b=await cget(m.id);if(!b)throw new Error('File not found: '+m.name);
+  const d=await PDFLib.PDFDocument.load(await b.arrayBuffer());(await out.copyPages(d,d.getPageIndices())).forEach(p=>out.addPage(p))}
+ return JSON.stringify({token:await sbToken(),to,subject,body,name:'Kinco_Catalogue_ACME.pdf',pdf:await out.saveAsBase64()})}
 function inMail(id){const l=S.leads.find(x=>x.id==id);if(!l)return;
-$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>Send introduction mail</h3><p>To: <b>${e(l.email)}</b></p><p>📎 KINCO_CATALOG_.pdf, Kinco.pdf</p><div style="white-space:pre-wrap;max-height:40vh;overflow:auto" class="k">${e(INB)}</div>${qmUrl()?'':'<input id="in_u" placeholder="Paste mail script URL (one time)">'}<p><button id="in_go" onclick="inSend(${l.id})">Send</button> <button class="b2" onclick="$('#mo').innerHTML=''">Skip</button></p></div></div>`}
+$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>Send introduction mail</h3><p>To: <b>${e(l.email)}</b></p><p>📎 Kinco_Catalogue_ACME.pdf (both catalogues)</p><div style="white-space:pre-wrap;max-height:40vh;overflow:auto" class="k">${e(INB)}</div>${qmUrl()?'':'<input id="in_u" placeholder="Paste mail script URL (one time)">'}<p><button id="in_go" onclick="inSend(${l.id})">Send</button> <button class="b2" onclick="$('#mo').innerHTML=''">Skip</button></p></div></div>`}
 async function inSend(id){const l=S.leads.find(x=>x.id==id),btn=$('#in_go'),u=$('#in_u');if(!l)return;
 if(u&&u.value.trim())localStorage.setItem('acme_mailurl',u.value.trim());
 if(!qmUrl()){toast('Paste the mail script URL');return}
 btn.disabled=true;btn.textContent='Sending…';
-try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'intro',token:await sbToken(),to:l.email,subject:INS,body:INB})});
+try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:await introMail(l.email,INS,INB)});
 const t=(await r.text()).trim();if(t!=='ok')throw new Error(t.slice(0,120));
 const x=S.leads.find(y=>y.id==id);if(x){x.intro=today();sv()}$('#mo').innerHTML='';toast('Introduction mail sent to '+l.email)}
 catch(x){btn.disabled=false;btn.textContent='Send';toast('Not confirmed: '+x.message+'. Check Gmail Sent before retrying.')}}
@@ -1433,7 +1442,7 @@ async function waFile(){if(navigator.canShare&&navigator.canShare({files:[WAF]})
 else{savef(WAF.name,WAF);toast('PDF downloaded – attach it in the WhatsApp chat')}}
 /* ===== KINCO CATALOG LINKS (WhatsApp intro) ===== */
 async function klinks(){const all=await CDB.list(),pick=re=>all.find(m=>re.test(m.name)),t=await sbToken();let out='',n=0;
-for(const m of [pick(/^kinco[ _-]*catalog.*\.pdf$/i),pick(/^kinco\.pdf$/i)]){if(!m)continue;
+for(const m of [pick(/^kinco[ _-]*catalog.*\.pdf$/i),pick(/^kinco[ _()\d-]*\.pdf$/i)]){if(!m)continue;
 const r=await fetch(SB_URL+'/storage/v1/object/sign/catalogs/'+encodeURIComponent(m.id),{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:2592000})});
 if(!r.ok)throw new Error('Catalog link failed');out+='\n\n'+m.title+':\n'+SB_URL+'/storage/v1'+(await r.json()).signedURL+'&download='+encodeURIComponent(m.name);n++}
 if(n<2)toast('Upload both KINCO_CATALOG and Kinco.pdf in Catalogs');
@@ -1496,13 +1505,13 @@ catch(x){btn.disabled=false;btn.textContent='Send with PDF';toast('Not confirmed
 /* ===== CUSTOMER MAIL & WHATSAPP ===== */
 function cuWa(id){const c=S.customers.find(x=>x.id==id);if(c)waBox('WhatsApp '+c.name,c.mobile,WAI)}
 function cuMail(id){const c=S.customers.find(x=>x.id==id);if(!c)return;
-$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>Mail ${e(c.name)}</h3><label>Customer mail id</label><input id="cm_to" type="email" value="${e(c.email||'')}"><p>📎 KINCO_CATALOG_.pdf, Kinco.pdf</p><div class="k" style="white-space:pre-wrap;max-height:40vh;overflow:auto">${e(INB)}</div>${qmUrl()?'':'<input id="cm_u" placeholder="Paste mail script URL (one time)">'}<p><button id="cm_go" onclick="cuSend()">Send</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
+$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>Mail ${e(c.name)}</h3><label>Customer mail id</label><input id="cm_to" type="email" value="${e(c.email||'')}"><p>📎 Kinco_Catalogue_ACME.pdf (both catalogues)</p><div class="k" style="white-space:pre-wrap;max-height:40vh;overflow:auto">${e(INB)}</div>${qmUrl()?'':'<input id="cm_u" placeholder="Paste mail script URL (one time)">'}<p><button id="cm_go" onclick="cuSend()">Send</button> <button class="b2" onclick="$('#mo').innerHTML=''">Cancel</button></p></div></div>`}
 async function cuSend(){const to=$('#cm_to').value.trim(),btn=$('#cm_go'),u=$('#cm_u');
 if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){toast('Enter a valid mail id');return}
 if(u&&u.value.trim())localStorage.setItem('acme_mailurl',u.value.trim());
 if(!qmUrl()){toast('Paste the mail script URL');return}
 btn.disabled=true;btn.textContent='Sending…';
-try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'intro',token:await sbToken(),to,subject:INS,body:INB})});
+try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:await introMail(to,INS,INB)});
 const t=(await r.text()).trim();if(t!=='ok')throw new Error(t.slice(0,120));
 $('#mo').innerHTML='';toast('Mail sent to '+to)}
 catch(x){btn.disabled=false;btn.textContent='Send';toast('Not confirmed: '+x.message+'. Check Gmail Sent before retrying.')}}
@@ -1682,7 +1691,7 @@ lmSend=async function(id){saveMailUrl('lm_u2');
  if(ME().eng){window.open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(to)+'&su='+encodeURIComponent(LMS)+'&body='+encodeURIComponent(body),'_blank');l.email=to;sv();$('#mo').innerHTML='';return}
  if(!qmUrl()){toast('Paste the mail script URL');return}
  btn.disabled=true;btn.textContent='Sending…';
- try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'intro',token:await sbToken(),to,subject:LMS,body:body})});
+ try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:await introMail(to,LMS,body)});
   const t=(await r.text()).trim();if(t!=='ok')throw new Error(t.slice(0,120));
   l.email=to;l.intro=today();sv();$('#mo').innerHTML='';toast('Mail sent to '+to)}
  catch(x){btn.disabled=false;btn.textContent='Send mail';toast('Not confirmed: '+x.message+'. Check Gmail Sent before retrying.')}};
@@ -2442,9 +2451,19 @@ const s0=sav;sav=function(key,id){const before=S.seq.leads;s0(key,id);if(key!=='
 let cam=null;
 const camStop=()=>{if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}const o=document.getElementById('camov');if(o)o.remove()};
 async function ocr(cv,key){const st=$('#cst');if(!st)return;st.textContent='Reading card… (may take 20–30 seconds)';
- try{if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+ try{if(!gemKey()&&!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+  if(gemKey()){try{await aiCard(cv,key);st.textContent='Filled by AI scan. Please check before saving.';return}catch(x){toast('AI scan failed: '+x.message+' – using basic scan')}}
+  if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
   const r=await Tesseract.recognize(cv.toDataURL('image/jpeg',.92),'eng');fill(r.data.text,key);st.textContent='Filled. Please check before saving.'}
  catch(x){st.textContent='Could not read the card: '+(x.message||x)}}
+function gemKey(){return S.gemKey||'AQ.Ab8RN6L78m9KKDJ4ySnIiVuNhJWPSnfs2k1Klz4lI6XNqd1XOQ'}
+async function aiCard(cv,key){
+ const prompt='Read this visiting card. Return only JSON with string keys company, contact, phone, email, gst, address. phone is the main mobile number. Copy exactly what is printed. Use an empty string for anything not on the card. Never guess.';
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey()},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:cv.toDataURL('image/jpeg',.92).split(',')[1]}}]}],generationConfig:{responseMimeType:'application/json'}})});
+ const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message||'status '+r.status).slice(0,100));
+ let d=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''));if(Array.isArray(d))d=d[0];
+ const cu=key!=='leads',set=(k,v)=>{const el=$((key==='qc'?'#qc_':'#f_')+k);if(el&&v&&!el.value){el.value=String(v);el.dispatchEvent(new Event('change',{bubbles:true}));if(k==='gstin')el.dispatchEvent(new Event('input',{bubbles:true}))}};
+ set(cu?'name':'company',d.company);set('contact',d.contact);set(cu?'mobile':'phone',d.phone);set('email',d.email);set(cu?'gstin':'gst',d.gst);set('address',d.address)}
 const snap=(src,w,h)=>{const k=Math.min(1,1600/w),c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c};
 window.cardCam=async key=>{camStop();
  const o=document.createElement('div');o.id='camov';o.style.cssText='position:fixed;inset:0;z-index:999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px';
@@ -2461,7 +2480,7 @@ window.cardCam=async key=>{camStop();
  const b=document.createElement('button');b.type='button';b.className='scanbtn';b.textContent='📷 Scan card';
  b.onclick=()=>{const key=k==='customers'?'customers':'leads';edit(key);if(k==='important'){const el=$('#f_imp');if(el)el.value='Yes';else window.impNext=true}cardCam(key)};bar.prepend(b)}});
 function fill(t,key){const L=t.split('\n').map(x=>x.replace(/[|_~]+/g,' ').trim()).filter(x=>x.length>2);
- const set=(k,v)=>{const el=$('#f_'+k);if(el&&v&&!el.value){el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}};
+ const set=(k,v)=>{const el=$((key==='qc'?'#qc_':'#f_')+k);if(el&&v&&!el.value){el.value=v;if(k==='gstin')el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}};
  const email=(t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)||[])[0];
  const phone=((t.match(/(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/)||t.match(/0\d{2,4}[\s-]?\d{6,8}/))||[])[0];
  const gst=(t.toUpperCase().match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]\b/)||[])[0];
@@ -2470,7 +2489,7 @@ function fill(t,key){const L=t.split('\n').map(x=>x.replace(/[|_~]+/g,' ').trim(
  const name=x=>x&&x!==comp&&/^(Mr\.?\s|Mrs\.?\s|Ms\.?\s|Er\.?\s)?[A-Za-z][A-Za-z. ]{2,35}$/.test(x);
  const person=name(L[des-1])?L[des-1]:L.find((x,i)=>i!==des&&name(x));
  const addr=L.filter(x=>x!==comp&&!/@|www|gst/i.test(x)&&/\b\d{3}\s?\d{3}\b$|road|street|\bst\b|nagar|floor|complex|estate|salai|colony|chennai|coimbatore|\bno[.: ]/i.test(x)&&!/[6-9]\d{9}/.test(x.replace(/\s/g,''))).join(', ');
- const cu=key==='customers';set(cu?'name':'company',comp);set('contact',person);set(cu?'mobile':'phone',phone);set('email',email);set(cu?'gstin':'gst',gst);set('address',addr);
+ const cu=key==='customers'||key==='qc';set(cu?'name':'company',comp);set('contact',person);set(cu?'mobile':'phone',phone);set('email',email);set(cu?'gstin':'gst',gst);set('address',addr);
  const a=$('#f_area');if(a){const o=[...a.options].slice(1).find(o=>addr.toLowerCase().includes(o.text.split(/[,(-]/)[0].trim().toLowerCase()));if(o)a.value=o.value}}
 /* announcement blue ticks */
 const a0=V.announce;V.announce=function(){a0();
@@ -2581,5 +2600,72 @@ if(gs)rows[n+1].push(u?'=IMAGE("'+u+'")':'',u);else rows[n+1].push(u)}});
 wb.Sheets.Leads=XLSX.utils.aoa_to_sheet(rows)}catch(e){}return wb};
 const s0=cloudSheet;cloudSheet=async function(){await load();gs=true;try{return await s0.apply(this,arguments)}finally{gs=false}};
 })();
+</script>
+<script>
+/* ===== INTRO MAIL: editable, Send or Open in Gmail, catalogue links ===== */
+function mailBox(title,email,subject,body,done){
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>${e(title)}</h3><label>Customer mail id</label><input id="mx_to" type="email" value="${e(email||'')}"><label>Subject</label><input id="mx_s" value="${e(subject)}"><label>Message (you can edit)</label><textarea id="mx_b" rows="14">${e(body)}</textarea><p><button id="mx_send">Send</button> <button id="mx_open" style="background:var(--ok)">Open in Gmail</button> <button class="b2" id="mx_no">Cancel</button></p></div></div>`;
+ const to=$('#mx_to'),sb=$('#mx_s'),tx=$('#mx_b'),send=$('#mx_send'),op=$('#mx_open');
+ const ok=()=>{if(/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to.value.trim()))return true;toast('Enter a valid mail id');return false};
+ $('#mx_no').onclick=()=>$('#mo').innerHTML='';
+ send.disabled=op.disabled=true;
+ klinks().then(k=>{tx.value+=k}).catch(x=>toast(x.message)).finally(()=>{send.disabled=op.disabled=false});
+ op.onclick=()=>{if(!ok())return;const t=encodeURIComponent(to.value.trim()),su=encodeURIComponent(sb.value),bd=encodeURIComponent(tx.value);
+  if(/Android|iPhone|iPad/i.test(navigator.userAgent))location.href='mailto:'+t+'?subject='+su+'&body='+bd;
+  else window.open('https://mail.google.com/mail/?view=cm&fs=1&to='+t+'&su='+su+'&body='+bd,'_blank')};
+ send.onclick=async()=>{if(!ok())return;if(!qmUrl()){toast('Add the mail script URL in Settings first');return}
+  send.disabled=true;send.textContent='Sending…';
+  try{const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:await sbToken(),to:to.value.trim(),subject:sb.value,body:tx.value})});
+   const t=(await r.text()).trim();if(t!=='ok')throw new Error(t.slice(0,120));
+   done(to.value.trim());$('#mo').innerHTML='';toast('Mail sent')}
+  catch(x){send.disabled=false;send.textContent='Send';toast('Not confirmed: '+x.message+'. Check Gmail Sent before retrying.')}}}
+const leadMail=id=>{const l=S.leads.find(x=>x.id==id);if(!l||(ME().eng&&l.owner!==ME().u))return;
+ mailBox('Introduction mail – '+(l.company||''),l.email,MT('s',LMS),MT('b',LMB),m=>{l.email=m;l.intro=today();sv()})};
+lmail=leadMail;inMail=leadMail;
+cuMail=id=>{const c=S.customers.find(x=>x.id==id);if(c)mailBox('Mail '+c.name,c.email,MT('s',INS),MT('b',INB),()=>{})};
+</script>
+<style>
+#mo .mo .mb{max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+#mo .mb .mfoot{position:sticky;bottom:-20px;background:var(--card);margin:12px 0 -20px;padding:10px 0 14px;border-top:1px solid var(--bd);display:flex;gap:8px;flex-wrap:wrap;z-index:5}
+#mo .mb .mx{position:sticky;top:0;float:right;z-index:6;width:38px;height:38px;padding:0;border-radius:50%;margin:-6px -6px 0 8px}
+</style>
+<script>
+/* popups: close button on top, Save/Cancel always visible, tap outside to close; only one card open */
+(()=>{const mo=document.getElementById('mo');let dirty=false;
+const shut=()=>{const c=[...mo.querySelectorAll('button')].find(b=>/^(Cancel|Close|Skip)$/.test(b.textContent.trim()));if(c)c.click();else mo.innerHTML=''};
+const run=()=>{const b=mo.querySelector('.mo .mb');if(!b||b.querySelector('.mx'))return;dirty=false;
+ const x=document.createElement('button');x.type='button';x.className='mx b2';x.textContent='✕';x.setAttribute('aria-label','Close');x.onclick=shut;b.prepend(x);
+ const p=[...b.querySelectorAll(':scope>p')].filter(p=>p.querySelector('button')).pop();if(p&&p===b.lastElementChild)p.classList.add('mfoot')};
+new MutationObserver(run).observe(mo,{childList:true,subtree:true});run();
+mo.addEventListener('input',()=>{dirty=true});
+mo.addEventListener('click',ev=>{if(!ev.target.classList.contains('mo'))return;if(dirty){toast('Press Save or ✕ to close');return}shut()});})();
+</script>
+<script>
+/* tap a row: details and buttons open in a popup */
+document.getElementById('m').addEventListener('click',ev=>{
+ if(ev.target.closest('button,a,input,select,label,[onclick]'))return;
+ const r=ev.target.closest('tbody tr'),t=r&&r.closest('table');if(!t)return;
+ const h=[...t.querySelectorAll('thead th')];
+ if(!h.length||h[h.length-1].textContent.trim()||t.querySelector('tbody input:not([type=checkbox]),tbody select'))return;
+ const c=[...r.children],btns=[...c[c.length-1].querySelectorAll('button,a')];
+ const rows=c.slice(0,-1).map((x,i)=>{const l=h[i]?h[i].textContent.trim():'',v=x.innerText.trim();return l&&v?`<p style="margin:6px 0;overflow-wrap:anywhere"><span class="k">${e(l)}</span><br><b>${e(v)}</b></p>`:''}).join('');
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:480px"><h3>Details</h3>${rows}<p><span id="rb" style="display:flex;gap:8px;flex-wrap:wrap"></span></p></div></div>`;
+ btns.forEach(b=>{const n=document.createElement('button');n.type='button';n.className=b.className;n.style.cssText=b.style.cssText;n.textContent=b.textContent;n.onclick=()=>{$('#mo').innerHTML='';b.click()};$('#rb').appendChild(n)})});
+</script>
+<script>
+/* settings: edit mail and WhatsApp content; card scan in company details */
+const MT=(k,d)=>(S.mailtpl&&S.mailtpl[k])||d;
+waLead=id=>{const l=S.leads.find(x=>x.id==id);if(!l)return;waBox('WhatsApp introduction',l.phone,WAI);$('#wa_t').value=MT('w',WAI)};
+cuWa=id=>{const c=S.customers.find(x=>x.id==id);if(!c)return;waBox('WhatsApp '+c.name,c.mobile,WAI);$('#wa_t').value=MT('w',WAI)};
+{const s0=V.settings;V.settings=function(){s0.apply(this,arguments);if(ME().eng)return;
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c" style="margin-top:14px"><h3>Mail &amp; WhatsApp content</h3><label>Mail subject</label><input id="mt_s" value="${e(MT('s',LMS))}"><label>Mail message</label><textarea id="mt_b" rows="10">${e(MT('b',LMB))}</textarea><label>WhatsApp message</label><textarea id="mt_w" rows="10">${e(MT('w',WAI))}</textarea><p><button id="mt_save">Save</button></p></div>`);
+ $('#mt_save').onclick=()=>{S.mailtpl={s:$('#mt_s').value.trim(),b:$('#mt_b').value.trim(),w:$('#mt_w').value.trim()};sv();toast('Content saved')}}}
+{const q0=qcust;qcust=function(){q0.apply(this,arguments);const f=$('#mo .f');if(f)f.insertAdjacentHTML('beforebegin','<p><button type="button" onclick="cardCam(\'qc\')">📷 Scan visiting card</button> <small id="cst"></small></p>')}}
+</script>
+<script>
+/* settings: key for AI card scan */
+{const s0=V.settings;V.settings=function(){s0.apply(this,arguments);if(ME().eng)return;
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c" style="margin-top:14px"><h3>AI card scan (Gemini)</h3><p class="k">Paste an API key from aistudio.google.com. When a key is saved, the card photo is sent to Google to be read.</p><input id="gk" type="password" value="${e(S.gemKey||'')}"><p><button id="gk_save">Save</button></p></div>`);
+ $('#gk_save').onclick=()=>{S.gemKey=$('#gk').value.trim();sv();toast('Saved')}}}
 </script>
 </body></html>
