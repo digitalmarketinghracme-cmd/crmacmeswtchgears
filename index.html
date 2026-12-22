@@ -2473,4 +2473,44 @@ window.cview=async id=>{const m=CL.find(x=>x.id===id);$('#mo').innerHTML=`<div c
  }catch(x){box.textContent='Could not open: '+x.message}};
 })();
 </script>
+<script>
+/* ===== Lead pipeline timing on dashboard ===== */
+(function(){
+const s0=sav;sav=function(key,id){if(key!=='leads')return s0.apply(this,arguments);
+const old=new Map(S.leads.map(l=>[l.id,l.status]));s0.apply(this,arguments);let ch=0;
+S.leads.forEach(l=>{if(!old.has(l.id)){l.made=today();l.since=today();l.ps=l.status;ch=1}else if(old.get(l.id)!==l.status){l.since=today();l.ps=l.status;ch=1}});
+if(ch){sv();go(cur)}};
+const days=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5);
+const d1=V.dash;V.dash=function(){d1.apply(this,arguments);
+const eng=ME().eng,open=VIS('leads').filter(l=>!['Converted','Lost'].includes(l.status)).sort((a,b)=>String(a.follow||'9999').localeCompare(String(b.follow||'9999')));
+const age=d=>d?days(d)+' d':'–';
+const due=f=>{if(!f)return 'Not set';const n=days(f);return n>0?`<b style="color:var(--er)">${n} d overdue</b>`:n===0?'<b>Today</b>':`In ${-n} d`};
+$('#m').insertAdjacentHTML('beforeend',`<div class="c tw"><b>${eng?'My lead':'Lead'} pipeline timing</b><table><thead><tr><th>Company</th>${eng?'':'<th>Engineer</th>'}<th>Stage</th><th>In stage</th><th>Lead age</th><th>Follow-up</th></tr></thead><tbody>${open.slice(0,50).map(l=>`<tr><td>${e(l.company)}</td>${eng?'':`<td>${e(l.owner||'Unassigned')}</td>`}<td>${e(l.status)}</td><td>${age(l.ps===l.status?l.since:'')}</td><td>${age(l.made)}</td><td>${due(l.follow)}</td></tr>`).join('')||'<tr><td colspan="6">No open leads</td></tr>'}</tbody></table>${open.length>50?`<div class="k">Showing 50 of ${open.length}, earliest follow-up first</div>`:''}</div>`)};
+})();
+</script>
+<script>
+/* ===== Engineer dashboard + daily motivation ===== */
+(function(){
+if(!ENGOK.includes('dash'))ENGOK.push('dash');
+const Q=['Every follow-up is a step closer to an order.','Small daily efforts build big results.','Listen first, then offer the right solution.','A quick call today can win tomorrow’s order.','Consistency beats talent when talent is not consistent.','Treat every enquiry as your most important one.','Good work done today needs no excuses tomorrow.','Trust is built one kept promise at a time.','Start with the hardest task and the day gets easier.','A “no” today can be a “yes” next month.','Safety and quality first, speed next.','Be the engineer customers ask for by name.','Progress, not perfection.','Finish strong: update your leads before you close the day.'];
+const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+const addQ=()=>{const h=document.querySelector('#m .hero');if(!h||h.querySelector('.mot'))return;
+const p=document.createElement('p');p.className='mot';p.style.cssText='font-weight:600;font-style:italic;position:relative;z-index:1';p.textContent='💪 '+Q[day%Q.length];
+h.insertBefore(p,h.querySelector('.hb'));
+if(ME().eng)h.querySelectorAll('.hb button').forEach(b=>{if(/products/.test(b.getAttribute('onclick')))b.remove()})};
+new MutationObserver(addQ).observe(document.getElementById('m'),{childList:true,subtree:true});
+const days=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5);
+const d0=V.dash;V.dash=function(){
+if(!ME().eng)return d0.apply(this,arguments);
+const all=VIS('leads'),open=all.filter(l=>!['Converted','Lost'].includes(l.status)).sort((a,b)=>String(a.follow||'9999').localeCompare(String(b.follow||'9999')));
+const card=(k,v)=>`<div class="c" style="cursor:pointer" onclick="go('leads')"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+const st={};all.forEach(l=>{const s=l.status||'No stage';st[s]=(st[s]||0)+1});
+const due=f=>{if(!f)return 'Not set';const n=days(f);return n>0?`<b style="color:var(--er)">${n} d overdue</b>`:n===0?'<b>Today</b>':`In ${-n} d`};
+$('#m').innerHTML=`<h2>Dashboard</h2><div class="g">${card('My leads',all.length)}${card('Open leads',open.length)}${card('Due today',open.filter(l=>l.follow===today()).length)}${card('Overdue',open.filter(l=>l.follow&&l.follow<today()).length)}${card('Important',open.filter(l=>l.imp=='Yes').length)}</div>
+<div class="c"><b>My pipeline</b><div class="g">${Object.entries(st).map(([s,n])=>card(e(s),n)).join('')||'<div class="k">No leads yet</div>'}</div></div>
+<div class="c tw"><b>My lead details and timing</b><table><thead><tr><th>Company</th><th>Contact</th><th>Phone</th><th>Requirement</th><th>Stage</th><th>In stage</th><th>Follow-up</th><th></th></tr></thead><tbody>${open.map(l=>`<tr><td>${e(l.company)}</td><td>${e(l.contact||'–')}</td><td>${e(l.phone||'–')}</td><td>${e(l.req||'–')}</td><td>${e(l.status)}</td><td>${l.since&&l.ps===l.status?days(l.since)+' d':'–'}</td><td>${due(l.follow)}</td><td><button onclick="edit('leads',${Number(l.id)})">Open</button></td></tr>`).join('')||'<tr><td colspan="8">No open leads</td></tr>'}</tbody></table></div>`};
+const en=enter;enter=async function(){await en.apply(this,arguments);if(ME().eng)go('dash')};
+setTimeout(()=>{try{if(typeof CU!=='undefined'&&CU&&ME().eng)go('dash')}catch(x){}},800);
+})();
+</script>
 </body></html>
