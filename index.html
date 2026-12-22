@@ -2513,4 +2513,47 @@ const en=enter;enter=async function(){await en.apply(this,arguments);if(ME().eng
 setTimeout(()=>{try{if(typeof CU!=='undefined'&&CU&&ME().eng)go('dash')}catch(x){}},800);
 })();
 </script>
+<script>
+/* ===== Leads Excel with photos inside the sheet ===== */
+(function(){
+const lib=()=>window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Excel library did not load'))};document.head.appendChild(s)});
+const thumb=async id=>{const u=await erpUrl(id);if(!u)throw 0;const res=await fetch(u);if(!res.ok)throw 0;const b=await createImageBitmap(await res.blob()),k=Math.min(1,480/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return{data:c.toDataURL('image/jpeg',.75),w:c.width,h:c.height}};
+const x0=ex;ex=async function(kind,key){
+if(kind!=='xlsx'||DATA[key]||!LAST||LAST.key!=='leads'||ME().eng)return x0.apply(this,arguments);
+try{toast('Preparing Excel with photos…');await lib();
+const L=LAST,leads=VIS('leads'),max=Math.max(0,...leads.map(l=>(l.photos||[]).length));
+const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Leads');
+const head=L.cols.map(c=>L.F.find(f=>f[0]==c)[1]);
+for(let i=0;i<max;i++)head.push('Photo '+(i+1));
+ws.addRow(head).font={bold:true};
+head.forEach((h,i)=>ws.getColumn(i+1).width=i<L.cols.length?18:24);
+let miss=0;
+for(const l of leads){
+const row=ws.addRow(L.cols.map(c=>/date|join|follow/.test(c)?fd(l[c]):(l[c]??'')));row.alignment={vertical:'top',wrapText:true};
+const ps=l.photos||[];if(ps.length)row.height=95;
+for(let i=0;i<ps.length;i++){const col=L.cols.length+i;
+try{const t=await thumb(ps[i].id),k=Math.min(160/t.w,120/t.h);
+ws.addImage(wb.addImage({base64:t.data,extension:'jpeg'}),{tl:{col:col+.05,row:row.number-1+.03},ext:{width:t.w*k,height:t.h*k}})}
+catch(x){miss++;row.getCell(col+1).value='Photo not loaded'}}}
+savef(L.title.replace(/\W+/g,'-').toLowerCase()+'.xlsx',await wb.xlsx.writeBuffer());
+if(miss)toast(miss+' photo(s) could not be loaded')
+}catch(x){toast('Excel failed: '+x.message)}};
+})();
+</script>
+<script>
+/* ===== Lead photos -> Google Sheet "Leads" tab (and photo links in cloud Excel) ===== */
+(function(){
+const U={};let gs=false;
+const sign=async id=>{if(U[id])return;try{const t=await sbToken();const x=await fetch(SB_URL+'/storage/v1/object/sign/ereport-photos/'+encodeURIComponent(id+'.jpg'),{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:31536000})});const j=await x.json();if(j&&j.signedURL)U[id]=SB_URL+'/storage/v1'+j.signedURL}catch(e){}};
+const load=async()=>{const ids=[].concat(...S.leads.map(l=>(l.photos||[]).map(p=>p.id))).filter(i=>!U[i]);for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(sign))};
+const c0=window.cwb;window.cwb=function(){const wb=c0();try{
+const max=Math.max(0,...S.leads.map(l=>(l.photos||[]).length)),ws=wb.Sheets.Leads;if(!max||!ws)return wb;
+const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+for(let i=0;i<max;i++){rows[0].push('Photo '+(i+1));if(gs)rows[0].push('Photo '+(i+1)+' link')}
+S.leads.forEach((l,n)=>{for(let i=0;i<max;i++){const p=(l.photos||[])[i],u=p&&U[p.id]||'';
+if(gs)rows[n+1].push(u?'=IMAGE("'+u+'")':'',u);else rows[n+1].push(u)}});
+wb.Sheets.Leads=XLSX.utils.aoa_to_sheet(rows)}catch(e){}return wb};
+const s0=cloudSheet;cloudSheet=async function(){await load();gs=true;try{return await s0.apply(this,arguments)}finally{gs=false}};
+})();
+</script>
 </body></html>
