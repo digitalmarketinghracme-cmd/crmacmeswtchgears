@@ -2456,18 +2456,20 @@ async function ocr(cv,key){const st=$('#cst');if(!st)return;st.textContent='Read
   if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
   const r=await Tesseract.recognize(cv.toDataURL('image/jpeg',.92),'eng');fill(r.data.text,key);st.textContent='Filled. Please check before saving.'}
  catch(x){st.textContent='Could not read the card: '+(x.message||x)}}
-function gemKey(){return S.gemKey||'AQ.Ab8RN6L78m9KKDJ4ySnIiVuNhJWPSnfs2k1Klz4lI6XNqd1XOQ'}
+function gemKey(){return S.gemKey||'AQ.Ab8RN6Judb8srGu8wheB51qTZO72AcmnSmImciHrE5bZs8vZ_A'}
 async function aiCard(cv,key){
- const prompt='Read this visiting card. Return only JSON with string keys company, contact, phone, email, gst, address. phone is the main mobile number. Copy exactly what is printed. Use an empty string for anything not on the card. Never guess.';
+ const prompt='Read this visiting card. Return only JSON with string keys company, contact, phone, email, gst, address, state (Indian state name), area (locality or city). phone is the main mobile number. Copy exactly what is printed. Use an empty string for anything not on the card. Never guess.';
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey()},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:cv.toDataURL('image/jpeg',.92).split(',')[1]}}]}],generationConfig:{responseMimeType:'application/json'}})});
  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message||'status '+r.status).slice(0,100));
  let d=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''));if(Array.isArray(d))d=d[0];
  const cu=key!=='leads',set=(k,v)=>{const el=$((key==='qc'?'#qc_':'#f_')+k);if(el&&v&&!el.value){el.value=String(v);el.dispatchEvent(new Event('change',{bubbles:true}));if(k==='gstin')el.dispatchEvent(new Event('input',{bubbles:true}))}};
- set(cu?'name':'company',d.company);set('contact',d.contact);set(cu?'mobile':'phone',d.phone);set('email',d.email);set(cu?'gstin':'gst',d.gst);set('address',d.address)}
+ set(cu?'name':'company',d.company);set('contact',d.contact);set(cu?'mobile':'phone',d.phone);set('email',d.email);set(cu?'gstin':'gst',d.gst);set('address',d.address);
+ const pre=key==='qc'?'#qc_':'#f_',pick=(k,v)=>{const el=$(pre+k);if(!el||!v)return;const t=String(v).toLowerCase(),o=el.options&&[...el.options].find(o=>o.text.toLowerCase()===t);if(o)el.value=o.value;else if(!el.options&&(!el.value||k==='state'))el.value=String(v)};
+ pick('state',d.state);pick('area',d.area)}
 const snap=(src,w,h)=>{const k=Math.min(1,1600/w),c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c};
 window.cardCam=async key=>{camStop();
  const o=document.createElement('div');o.id='camov';o.style.cssText='position:fixed;inset:0;z-index:999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px';
- o.innerHTML='<video autoplay playsinline muted style="width:100%;max-height:75%;object-fit:contain"></video><div><button type="button">📸 Scan</button> <button type="button" class="b2">Cancel</button></div>';
+ o.innerHTML='<video autoplay playsinline muted style="width:100%;max-height:75%;object-fit:contain"></video><div><button type="button">📸 Take photo</button> <button type="button" class="b2">Cancel</button></div>';
  document.body.appendChild(o);const v=o.querySelector('video'),[go1,no]=o.querySelectorAll('button');no.onclick=camStop;
  go1.onclick=()=>{if(!v.videoWidth)return;const c=snap(v,v.videoWidth,v.videoHeight);camStop();ocr(c,key)};
  try{const m=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}});
