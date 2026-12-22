@@ -267,9 +267,9 @@ const areaTag=v=>(!v||v==='Not set')?'':e(v);
 const arx=a=>a&&a!=='Not set'?a:'';
 const UOPT=['Unassigned'];
 const ADR=v=>v?`<div style="min-width:180px;max-width:280px;white-space:normal">${e(v)}</div>`:'';
-const LF=[['company','Company'],['contact','Contact person'],['phone','Phone'],['email','Email'],['address','Address','w'],['gst','GST No'],['req','Product requirement','w'],['src','Source',['Website','Phone','WhatsApp','Email','Walk-in','Quotation']],['status','Status',['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost']],['follow','Follow-up date','date'],['area','Area',AREAS],['owner','Engineer name',UOPT],['imp','Important lead',['No','Yes']]];
+const LF=[['company','Company'],['contact','Contact person'],['phone','Phone'],['email','Email'],['desig','Designation'],['phone2','Alternate phone'],['web','Website'],['address','Address','w'],['gst','GST No'],['req','Product requirement','w'],['src','Source',['Website','Phone','WhatsApp','Email','Walk-in','Quotation']],['status','Status',['New','Contacted','Follow-up','Quotation Sent','Negotiation','Converted','Lost']],['follow','Follow-up date','date'],['area','Area',AREAS],['owner','Engineer name',UOPT],['imp','Important lead',['No','Yes']]];
 const INSTATES=['Tamil Nadu','Andaman and Nicobar Islands','Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jammu and Kashmir','Jharkhand','Karnataka','Kerala','Ladakh','Lakshadweep','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Puducherry','Punjab','Rajasthan','Sikkim','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Other'];
-const CF=[['name','Customer / company'],['contact','Contact person'],['mobile','Mobile'],['email','Email'],['gstin','GSTIN'],['state','State',INSTATES],['area','Area',AREAS],['address','Billing address','w'],['credit','Credit limit','number']];
+const CF=[['name','Customer / company'],['contact','Contact person'],['mobile','Mobile'],['email','Email'],['desig','Designation'],['phone2','Alternate phone'],['web','Website'],['gstin','GSTIN'],['state','State',INSTATES],['area','Area',AREAS],['address','Billing address','w'],['credit','Credit limit','number']];
 const PF=[['code','Product code'],['name','Product name'],['brand','Brand',['Kinco']],['cat','Category',['VFD / Drives','HMI & Touch Screens','HMI with PLC','PLC & I/O Modules','Servo Drives','Servo Motors','Stepper Drives & Motors','Remote I/O','Cables & Accessories','Other Kinco Products']],['hsn','HSN'],['gst','GST %','number'],['buy','Purchase price','number'],['sell','Selling price','number'],['stock','Stock','number'],['min','Min stock','number'],['unit','Unit']];
 let cur='dash';
 function go(k){if(ME().eng&&['settings','customers','quotes','proformas','reports'].includes(k))k='dash';if(k!==cur){IMPO=false;AF=''}cur=k;document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.k==k));$('#m').innerHTML='';V[k]()}
@@ -2444,32 +2444,40 @@ window.cardView=id=>{const l=S.leads.find(x=>x.id==id);$('#mo').innerHTML=`<div 
 /* visiting card photo -> auto fill */
 let CARD='';
 const e0=edit;edit=function(key,id){e0(key,id);if(key!=='leads'&&key!=='customers')return;CARD='';
- $('#mo .f').insertAdjacentHTML('beforebegin',`<p><button type="button" onclick="cardCam('${key}')">📷 Scan visiting card</button> <small id="cst"></small></p>`)};
+ $('#mo .f').insertAdjacentHTML('beforebegin',`<p><button type="button" onclick="cardCam('${key}')">📷 Scan visiting card</button> <label class="b" style="display:inline-block">⬆️ Upload card<input type="file" accept="image/*" hidden onchange="cardUp(this,'${key}')"></label> <b id="cst" style="display:block;margin-top:8px"></b><textarea id="cpt" rows="4" placeholder="Card text-ah inga paste pannunga" style="margin-top:8px"></textarea><button type="button" style="margin-top:8px" onclick="cardPaste('${key}')">📋 Fill details</button></p>`)};
+window.cardPaste=key=>{const t=$('#cpt').value.trim();if(!t){$('#cst').textContent='Mudhalla text paste pannunga.';return}fill(t,key);extra(t,key);$('#cst').textContent='Fill aayiduchu. Save panradhukku munnadi check pannunga.'};
+window.cardUp=async(i,key)=>{const f=i.files[0];if(!f)return;try{const im=await createImageBitmap(f);await ocr(snap(im,im.width,im.height),key)}catch(x){$('#cst').textContent='Photo open aagala. JPG or PNG upload pannunga.'}i.value=''};
 const e9=edit;edit=function(k,id){window.impNext=false;e9(k,id)};
 const s0=sav;sav=function(key,id){const before=S.seq.leads;s0(key,id);if(key!=='leads'||$('#mo').innerHTML.trim())return;
  const l=S.leads.find(x=>x.id==(id||(S.seq.leads!==before?S.seq.leads:0)));if(!l)return;if(CARD)l.card=CARD;if(window.impNext&&!id){l.imp='Yes';window.impNext=false}l.ed={by:ME().u,at:Date.now()};CARD='';sv();go(cur)};
 let cam=null;
 const camStop=()=>{if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}const o=document.getElementById('camov');if(o)o.remove()};
-async function ocr(cv,key){const st=$('#cst');if(!st)return;st.textContent='Reading card… (may take 20–30 seconds)';
+async function ocr(cv,key){const st=$('#cst');if(!st)return;st.textContent='Reading card… (may take 20–30 seconds)';window.aiErr='';
  try{if(!gemKey()&&!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
-  if(gemKey()){try{await aiCard(cv,key);st.textContent='Filled by AI scan. Please check before saving.';return}catch(x){toast('AI scan failed: '+x.message+' – using basic scan')}}
+  if(gemKey()){try{await aiCard(cv,key);st.textContent='Filled by AI scan. Please check before saving.';return}catch(x){window.aiErr=x.message;toast('AI scan failed: '+x.message+' – using basic scan')}}
   if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
-  const r=await Tesseract.recognize(cv.toDataURL('image/jpeg',.92),'eng');fill(r.data.text,key);st.textContent='Filled. Please check before saving.'}
+  const r=await Tesseract.recognize(cv.toDataURL('image/jpeg',.92),'eng');fill(r.data.text,key);extra(r.data.text,key);st.textContent='Filled by basic scan. Please check before saving.'+(window.aiErr?' AI scan error: '+window.aiErr:'')}
  catch(x){st.textContent='Could not read the card: '+(x.message||x)}}
-function gemKey(){return S.gemKey||'AQ.Ab8RN6Judb8srGu8wheB51qTZO72AcmnSmImciHrE5bZs8vZ_A'}
+function extra(t,key){const g=k=>$((key==='qc'?'#qc_':'#f_')+k),set=(k,v)=>{const e=g(k);if(e&&v&&!e.value)e.value=v};
+ const nums=[...new Set((t.match(/(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|0\d{2,4}[\s-]?\d{6,8}/g)||[]).map(x=>x.trim()))],main=(g(key==='leads'?'phone':'mobile')||{}).value||'';
+ set('phone2',nums.filter(n=>n.replace(/\D/g,'').slice(-10)!==main.replace(/\D/g,'').slice(-10)).join(', '));
+ set('web',(t.match(/(https?:\/\/|www\.)[\w.\/-]+/i)||[])[0]);
+ set('desig',(t.split('\n').find(x=>/manager|director|proprietor|partner|executive|founder|ceo|owner/i.test(x))||'').trim())}
+function gemKey(){return S.gemKey||'AQ.Ab8RN6LHHT5X5cgzROVd2a8Lr1FCyAiT0GOO8iQ6jVTg41paXA'}
 async function aiCard(cv,key){
- const prompt='Read this visiting card. Return only JSON with string keys company, contact, phone, email, gst, address, state (Indian state name), area (locality or city). phone is the main mobile number. Copy exactly what is printed. Use an empty string for anything not on the card. Never guess.';
+ const prompt='Read this visiting card. Return only JSON with string keys company, contact, phone, email, gst, address, state (Indian state name), area (locality or city), desig (job title), phone2 (all other phone numbers, comma separated), web (website). If area matches one of these, return it exactly: '+AREAS.join('; ')+'. phone is the main mobile number. Copy exactly what is printed. Use an empty string for anything not on the card. Never guess.';
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey()},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:cv.toDataURL('image/jpeg',.92).split(',')[1]}}]}],generationConfig:{responseMimeType:'application/json'}})});
  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message||'status '+r.status).slice(0,100));
  let d=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''));if(Array.isArray(d))d=d[0];
  const cu=key!=='leads',set=(k,v)=>{const el=$((key==='qc'?'#qc_':'#f_')+k);if(el&&v&&!el.value){el.value=String(v);el.dispatchEvent(new Event('change',{bubbles:true}));if(k==='gstin')el.dispatchEvent(new Event('input',{bubbles:true}))}};
- set(cu?'name':'company',d.company);set('contact',d.contact);set(cu?'mobile':'phone',d.phone);set('email',d.email);set(cu?'gstin':'gst',d.gst);set('address',d.address);
+ set(cu?'name':'company',d.company);set('contact',d.contact);set(cu?'mobile':'phone',d.phone);set('email',d.email);set('desig',d.desig);set('phone2',d.phone2);set('web',d.web);set(cu?'gstin':'gst',d.gst);set('address',d.address);
  const pre=key==='qc'?'#qc_':'#f_',pick=(k,v)=>{const el=$(pre+k);if(!el||!v)return;const t=String(v).toLowerCase(),o=el.options&&[...el.options].find(o=>o.text.toLowerCase()===t);if(o)el.value=o.value;else if(!el.options&&(!el.value||k==='state'))el.value=String(v)};
  pick('state',d.state);pick('area',d.area)}
 const snap=(src,w,h)=>{const k=Math.min(1,1600/w),c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c};
 window.cardCam=async key=>{camStop();
  const o=document.createElement('div');o.id='camov';o.style.cssText='position:fixed;inset:0;z-index:999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px';
- o.innerHTML='<video autoplay playsinline muted style="width:100%;max-height:75%;object-fit:contain"></video><div><button type="button">📸 Take photo</button> <button type="button" class="b2">Cancel</button></div>';
+ o.innerHTML='<video autoplay playsinline muted style="width:100%;max-height:75%;object-fit:contain"></video><div><button type="button">📸 Take photo</button> <button type="button" class="b2">Cancel</button> <label class="b">🖼️ Gallery<input type="file" accept="image/*" hidden></label></div>';
+ o.querySelector('input').onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await createImageBitmap(f);camStop();ocr(snap(im,im.width,im.height),key)};
  document.body.appendChild(o);const v=o.querySelector('video'),[go1,no]=o.querySelectorAll('button');no.onclick=camStop;
  go1.onclick=()=>{if(!v.videoWidth)return;const c=snap(v,v.videoWidth,v.videoHeight);camStop();ocr(c,key)};
  try{const m=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}});
@@ -2669,5 +2677,14 @@ cuWa=id=>{const c=S.customers.find(x=>x.id==id);if(!c)return;waBox('WhatsApp '+c
 {const s0=V.settings;V.settings=function(){s0.apply(this,arguments);if(ME().eng)return;
  $('#m').insertAdjacentHTML('beforeend',`<div class="c" style="margin-top:14px"><h3>AI card scan (Gemini)</h3><p class="k">Paste an API key from aistudio.google.com. When a key is saved, the card photo is sent to Google to be read.</p><input id="gk" type="password" value="${e(S.gemKey||'')}"><p><button id="gk_save">Save</button></p></div>`);
  $('#gk_save').onclick=()=>{S.gemKey=$('#gk').value.trim();sv();toast('Saved')}}}
+</script>
+<script>
+/* settings: test the AI scan connection */
+{const s0=V.settings;V.settings=function(){s0.apply(this,arguments);if(ME().eng)return;const b=$('#gk_save');if(!b)return;
+ b.insertAdjacentHTML('afterend',' <button type="button" class="b2" id="gk_test">Test connection</button><div class="k" id="gk_msg"></div>');
+ $('#gk_test').onclick=async()=>{const m=$('#gk_msg');m.textContent='Testing…';
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':$('#gk').value.trim()||gemKey()},body:JSON.stringify({contents:[{parts:[{text:'Reply OK'}]}]})});
+   const j=await r.json();m.textContent=r.ok?'✓ Connected. AI card scan is ready.':'✗ '+((j.error&&j.error.message)||'status '+r.status)}
+  catch(x){m.textContent='✗ '+x.message}}}}
 </script>
 </body></html>
