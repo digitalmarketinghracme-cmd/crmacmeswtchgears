@@ -2404,4 +2404,73 @@ const c=()=>{const x=document.getElementById('anchip');if(x&&!/once/.test(x.text
 setInterval(c,1000);
 })();
 </script>
+<script>
+/* ===== v8: card scan, brands, important, lead status, read ticks, catalogue view ===== */
+(()=>{
+const BR=['','Autonics','Koino','Kinco','Qlight','Delta','LS','Innvok','Schneider Electric'];
+LF.push(['brand','Brand',BR]);
+const x0=ext;ext=function(){x0();S.reads=S.reads||[]};S.reads=S.reads||[];
+const when=t=>new Date(t).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'});
+const load=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('Check your internet connection'));document.head.appendChild(s)});
+/* leads columns + engineer Important button */
+const l0=list;list=function(key,title,cols,F,fm={}){
+ if(key!=='leads')return l0(key,title,cols,F,fm);
+ l0(key,title,[...cols.filter(c=>c!=='brand'&&c!=='upd'),'brand','upd'],[...F.filter(f=>f[0]!=='upd'),['upd','Last update']],{...fm,
+  upd:(v,r)=>(r.card?`<a onclick="cardView(${r.id})">📇 Card</a><br>`:'')+(r.ed?`<b>${e(r.ed.by)}</b><br>${e(r.status)}${r.imp=='Yes'?' ⭐':''}<br><small>${when(r.ed.at)}</small>`:'')});
+ if(ME().eng){const r0=window.rows;window.rows=()=>{r0();document.querySelectorAll('#tb tr').forEach(tr=>{const b=tr.querySelector('[onclick^="edit("]');if(!b)return;const id=+b.getAttribute('onclick').match(/,(\d+)/)[1],l=S.leads.find(x=>x.id==id);
+  b.insertAdjacentHTML('afterend',` <button class="b2" onclick="limp(${id})">${l.imp=='Yes'?'☆ Unmark':'★ Important'}</button>`)})};window.rows()}
+};
+limp=function(id){const l=S.leads.find(x=>x.id==id);if(!l||(ME().eng&&l.owner!==ME().u))return;l.imp=l.imp=='Yes'?'No':'Yes';l.ed={by:ME().u,at:Date.now()};sv();toast(l.imp=='Yes'?'Moved to Important section':'Removed from Important section');go(l.imp=='Yes'?'important':cur)};
+window.cardView=id=>{const l=S.leads.find(x=>x.id==id);$('#mo').innerHTML=`<div class="mo"><div class="mb"><img src="${l.card}" style="width:100%"><p><button onclick="$('#mo').innerHTML=''">Close</button></p></div></div>`};
+/* visiting card photo -> auto fill */
+let CARD='';
+const e0=edit;edit=function(key,id){e0(key,id);if(key!=='leads')return;CARD='';
+ $('#mo .f').insertAdjacentHTML('beforebegin',`<p><label>📇 Visiting card photo</label><input type="file" accept="image/*" onchange="cardScan(this)"><small id="cst"></small></p>`)};
+const s0=sav;sav=function(key,id){const before=S.seq.leads;s0(key,id);if(key!=='leads'||$('#mo').innerHTML.trim())return;
+ const l=S.leads.find(x=>x.id==(id||(S.seq.leads!==before?S.seq.leads:0)));if(!l)return;if(CARD)l.card=CARD;l.ed={by:ME().u,at:Date.now()};CARD='';sv();go(cur)};
+window.cardScan=async inp=>{const f=inp.files[0];if(!f)return;const st=$('#cst');st.textContent='Reading card… (may take 20–30 seconds)';
+ try{const im=await createImageBitmap(f),shr=(w,q)=>{const k=Math.min(1,w/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
+  CARD=shr(480,.6);
+  if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+  const r=await Tesseract.recognize(shr(1600,.92),'eng');fill(r.data.text);st.textContent='Filled. Please check before saving.'}
+ catch(x){st.textContent='Could not read the card: '+(x.message||x)}};
+function fill(t){const L=t.split('\n').map(x=>x.replace(/[|_~]+/g,' ').trim()).filter(x=>x.length>2);
+ const set=(k,v)=>{const el=$('#f_'+k);if(el&&v&&!el.value){el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}};
+ const email=(t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)||[])[0];
+ const phone=((t.match(/(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/)||t.match(/0\d{2,4}[\s-]?\d{6,8}/))||[])[0];
+ const gst=(t.toUpperCase().match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]\b/)||[])[0];
+ const comp=L.find(x=>/pvt|ltd|llp|enterprise|industr|engineer(s|ing)|automation|electric|switchgear|solution|system|traders|agenc|controls|corporation|& co/i.test(x)&&!/@|www/i.test(x))||L[0];
+ const des=L.findIndex(x=>/manager|director|proprietor|partner|executive|engineer\b|founder|ceo|owner|purchase/i.test(x));
+ const name=x=>x&&x!==comp&&/^(Mr\.?\s|Mrs\.?\s|Ms\.?\s|Er\.?\s)?[A-Za-z][A-Za-z. ]{2,35}$/.test(x);
+ const person=name(L[des-1])?L[des-1]:L.find((x,i)=>i!==des&&name(x));
+ const addr=L.filter(x=>x!==comp&&!/@|www|gst/i.test(x)&&/\b\d{3}\s?\d{3}\b$|road|street|\bst\b|nagar|floor|complex|estate|salai|colony|chennai|coimbatore|\bno[.: ]/i.test(x)&&!/[6-9]\d{9}/.test(x.replace(/\s/g,''))).join(', ');
+ set('company',comp);set('contact',person);set('phone',phone);set('email',email);set('gst',gst);set('address',addr);
+ const a=$('#f_area');if(a){const o=[...a.options].slice(1).find(o=>addr.toLowerCase().includes(o.text.split(/[,(-]/)[0].trim().toLowerCase()));if(o)a.value=o.value}}
+/* announcement blue ticks */
+const a0=V.announce;V.announce=function(){a0();
+ const mine=(S.announce||[]).filter(r=>ME().eng&&(r.all||(r.to||[]).includes(ME().u))&&!S.reads.some(x=>x.a===r.id&&x.u===ME().u));
+ if(mine.length){mine.forEach(r=>S.reads.push({id:Date.now()*100+Math.floor(Math.random()*100),a:r.id,u:ME().u,at:Date.now()}));sv()}
+ if(ME().eng){document.querySelectorAll('#m .c').forEach(c=>c.insertAdjacentHTML('beforeend','<p><span style="color:#0b84ff;font-weight:700">✓✓</span> Seen</p>'));return}
+ const a=(S.announce||[]).slice().sort((x,y)=>y.id-x.id);
+ document.querySelectorAll('#m [onclick^="anDel("]').forEach((b,i)=>{const r=a[i];b.insertAdjacentHTML('beforebegin','<p>'+(r.to||[]).map(n=>{const s=S.reads.find(x=>x.a===r.id&&x.u===n);return s?`<span style="color:#0b84ff;font-weight:700">✓✓</span> ${e(n)} <small>Seen ${when(s.at)}</small>`:`<span style="color:#888">✓</span> ${e(n)} <small>Not seen yet</small>`}).join('<br>')+'</p>')})};
+announce=V.announce;
+/* catalogue: latest tag + view */
+const c0=crows;crows=function(){c0();document.querySelectorAll('#cl .cat').forEach(card=>{
+ const b=card.querySelector('[onclick^="cdl("]');if(!b)return;const id=b.getAttribute('onclick').split("'")[1],m=CL.find(x=>x.id===id);
+ if(m&&Date.now()-m.at<7*864e5)card.querySelector('b').insertAdjacentHTML('afterbegin','<span style="background:#e11d48;color:#fff;border-radius:4px;padding:1px 6px;margin-right:6px;font-size:11px">LATEST</span>');
+ b.insertAdjacentHTML('beforebegin',`<button onclick="cview('${id}')">👁 View</button>`)})};
+const c1=crows;crows=function(){c1();const g=$('#cl');if(!g)return;let box=$('#clx');if(!box){g.insertAdjacentHTML('beforebegin','<div id="clx" class="c" style="border:2px solid #e11d48;margin-bottom:14px"><h3>Latest catalogs</h3><div></div></div>');box=$('#clx')}
+ const list=box.lastElementChild;list.className=g.className;list.innerHTML='';
+ [...g.querySelectorAll('.cat')].filter(x=>x.innerHTML.includes('>LATEST<')).forEach(x=>list.appendChild(x));
+ box.style.display=list.children.length?'':'none'};
+window.cview=async id=>{const m=CL.find(x=>x.id===id);$('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:900px;max-height:90vh;overflow:auto"><button onclick="$('#mo').innerHTML=''">✕ Close</button><h3>${e(m.title)}</h3><div id="cv">Loading…</div></div></div>`;
+ const box=$('#cv');try{const f=await cget(id);
+  if(/^image\//.test(m.type)){box.innerHTML=`<img style="width:100%" src="${URL.createObjectURL(f)}">`;return}
+  if(!/pdf/i.test(m.type+m.name)){box.textContent='Please download this file to view it.';return}
+  const P='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';if(!window.pdfjsLib)await load(P+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=P+'pdf.worker.min.js';
+  const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;box.innerHTML='';
+  for(let n=1;n<=d.numPages&&box.isConnected;n++){const p=await d.getPage(n),v=p.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;c.style.width='100%';box.appendChild(c);await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise}
+ }catch(x){box.textContent='Could not open: '+x.message}};
+})();
+</script>
 </body></html>
