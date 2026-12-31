@@ -2733,4 +2733,84 @@ function mfWa(){const t=$('#wa_t');if(!t)return;const row=t.parentElement.queryS
    S.mailfiles=set;sv();toast('Saved. Engineers will now send these files');now()}
   catch(x){toast('Upload failed: '+x.message)}b.disabled=false;b.textContent='Save'}}}
 </script>
+<script>
+/* ===== CRM YMAIL: common + brand-wise intro mail. Admin edits, admin and engineers send ===== */
+const YM='acmeswitchgears@ymail.com',YBR=['Autonics','Koino','Q light','Schmersal','Delta','LS','Innvok'];
+const YDEF={"common": {"name": "Acme-Switchgears_E-catalog.pdf", "type": "application/pdf", "size": 9779488, "url": "Acme-Switchgears_E-catalog.pdf"}, "brands": {"Autonics": {"name": "Autonics.jpg", "type": "image/jpeg", "size": 265562, "url": "Autonics.jpg"}, "Koino": {"name": "Koino.jpg", "type": "image/jpeg", "size": 340317, "url": "Koino.jpg"}, "Q light": {"name": "QLIGHT.jpg", "type": "image/jpeg", "size": 192929, "url": "QLIGHT.jpg"}, "Delta": {"name": "Delta.jpg", "type": "image/jpeg", "size": 261062, "url": "Delta.jpg"}, "LS": {"name": "LSIS.jpg", "type": "image/jpeg", "size": 191249, "url": "LSIS.jpg"}, "Innvok": {"name": "Innvok.jpg", "type": "image/jpeg", "size": 244455, "url": "Innvok.jpg"}}};
+const YBODY=`Dear Sir,
+We would like to introduce ourselves, as Distributors & dealers of Electrical & Electronic Materials.
+
+1. Autonics: Sensors & Temperature Controllers
+2. Koino: Push Buttons, Limit Switches
+3. Q light: Tower lamps, Signal Beacons, Machine Lamps
+4. Schmersal: Safety Interlocks & Limit Switches
+5. Delta: HMI, PLC, VFD etc.,
+6. Kinco: HMI, PLC, VFD, SERVO MOTOR
+
+We have attached our brief product catalogue for your reference.
+Should you need any enquiry feel free to give us an enquiry.
+Our mail id is ${YM}
+
+NOTE: Kindly send your vendor form to update
+
+Thanks & Regards
+ASHISH JAIN / PIYUSH JAIN
+
+ACME SWITCHGEARS
+107, Angappa naicken street,
+Chennai-600001
+Ph : 044 - 42061113 / 1114
+
+For Quotations / Query WhatsApp: 8056222602
+For Sales / Accounts WhatsApp: 9087093555`;
+function ycfg(){const c=S.introcfg||(S.introcfg={});c.subject=c.subject||'Introduction - ACME Switchgears, Chennai';c.common=c.common||{text:YBODY,files:[]};c.brands=c.brands||{};
+ if(!c.seeded){c.seeded=1;c.common.files.push(YDEF.common);for(const b in YDEF.brands){(c.brands[b]=c.brands[b]||{text:'',files:[]}).files.push(YDEF.brands[b])}}
+ if(!c.textSeeded){c.textSeeded=1;for(const b in YTXT){const x=c.brands[b]=c.brands[b]||{text:'',files:[]};if(!x.text.trim())x.text=b+': '+YTXT[b]}}return c}
+const YTXT={"Autonics": "Temperature Controllers, Timers, Counters, Photo Sensors, Proximity Sensors, Safety Switches", "Koino": "Push Button Switches, Emergency Stop Switches, Indicator Lights, Selector Switches, Limit Switches, Foot Switches, Safety Switches, Digital Timers, Temperature Controllers", "Q light": "Signal Tower Lights, Signal Beacons and Sounders, Heavy-Duty and Explosion Proof Signalings, Warning Light Bars, Aviation Obstruction Lights, Smart Factory Products, Industrial LED Lights", "Schmersal": "Safety Interlocks & Limit Switches", "Delta": "PLC, HMI, VFD, SMPS, Servo", "LS": "Contactor, OLR, MPCB, EOCR, MCCB, ELCB, VFD, PLC", "Innvok": "LED Signal Tower Lights (Red, Yellow & Green), Safety Light Curtains, LED Machine Lights, Industrial Signal Lights, LED Indicator Lights 3 in 1"};
+const yget=async f=>f.url?fetch(f.url).then(r=>r.ok?r.blob():null):cget(f.id);
+const yb=b=>ycfg().brands[b]||(ycfg().brands[b]={text:'',files:[]});
+let YB=YBR[0];
+const yfl=(a,b)=>a.map((f,i)=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1;overflow-wrap:anywhere">📎 ${e(f.name)}</span><button type="button" class="bd" onclick="ydel(${b},${i})">Remove</button></div>`).join('')||'<p class="k">No files yet</p>';
+function ydraw(){const c=ycfg(),x=yb(YB);$('#y_cf').innerHTML=yfl(c.common.files,0);$('#y_bf').innerHTML=yfl(x.files,1)}
+function ykeep(){const c=ycfg();c.subject=$('#y_s').value;c.common.text=$('#y_c').value;yb(YB).text=$('#y_b').value}
+function ydel(isB,i){ykeep();(isB?yb(YB):ycfg().common).files.splice(i,1);sv();ydraw()}
+async function yup(input,isB){const brand=YB,list=(isB?yb(brand):ycfg().common).files;ykeep();
+ for(const f of input.files){const m={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:f.name.replace(/\.[^.]+$/,''),brand:isB?brand:'',name:f.name,type:f.type,size:f.size,date:today(),at:Date.now(),by:ME().u};
+  try{toast('Uploading '+f.name+'…');await CDB.put(m,f);list.push({id:m.id,name:m.name,type:m.type,size:m.size});sv();toast('Uploaded '+f.name)}catch(x){toast('Upload failed: '+x.message)}}
+ input.value='';if($('#y_cf'))ydraw()}
+{const s0=V.settings;V.settings=function(){s0.apply(this,arguments);if(ME().eng)return;const c=ycfg();
+ $('#m').insertAdjacentHTML('beforeend',`<div class="c" style="margin-top:14px"><h3>CRM Ymail setting</h3><p class="k">From: ${YM}</p><label>Subject</label><input id="y_s" value="${e(c.subject)}">
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:10px">
+ <div><h3>1. Common mail</h3><label>Content</label><textarea id="y_c" rows="16">${e(c.common.text)}</textarea><label>All catalogs and flyers</label><input type="file" multiple accept=".pdf,image/*" onchange="yup(this,0)"><div id="y_cf"></div></div>
+ <div><h3>2. Brand-wise mail</h3><label>Brand</label><select id="y_br">${YBR.map(b=>`<option${b===YB?' selected':''}>${b}</option>`).join('')}</select><label>Brand content</label><textarea id="y_b" rows="13">${e(yb(YB).text)}</textarea><label>Brand flyers and catalogs</label><input type="file" multiple accept=".pdf,image/*" onchange="yup(this,1)"><div id="y_bf"></div></div></div>
+ <p><button type="button" id="y_save">Save mail settings</button></p></div>`);
+ $('#y_br').onchange=ev=>{ykeep();YB=ev.target.value;$('#y_b').value=yb(YB).text;ydraw()};
+ $('#y_save').onclick=()=>{ykeep();sv();toast('Mail settings saved')};ydraw()}}
+/* send dialog: common only, or common + ticked brands */
+function ymail(title,email,done){const c=ycfg();
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:560px"><h3>${e(title)}</h3><p class="k">From: ${YM}</p><label>Customer mail id</label><input id="ym_to" type="email" value="${e(email||'')}"><label>Add brand content</label><div style="display:flex;flex-wrap:wrap;gap:10px">${YBR.map(b=>`<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" class="ym_b" value="${b}" style="width:auto">${b}</label>`).join('')}</div><label>Subject</label><input id="ym_s" value="${e(c.subject)}" readonly><label>Message</label><textarea id="ym_t" rows="10" readonly></textarea><p class="k" id="ym_f"></p><p><button id="ym_go">Send mail</button> <button class="b2" id="ym_no">Cancel</button></p></div></div>`;
+ let files=[];const draw=()=>{const sel=[...document.querySelectorAll('.ym_b:checked')].map(x=>yb(x.value)),extra=sel.map(x=>x.text.trim()).filter(Boolean).join('\n\n'),t=c.common.text,i=t.indexOf('Thanks & Regards');
+  const list=/(^\d+\..*(\n|$))+/m;
+  $('#ym_t').value=!extra?t:list.test(t)?t.replace(list,()=>extra+'\n'):i<0?t+'\n\n'+extra:t.slice(0,i)+extra+'\n\n'+t.slice(i);
+  files=[...c.common.files,...sel.flatMap(x=>x.files)];$('#ym_f').textContent=files.length?'📎 '+files.map(f=>f.name).join(', '):'No files attached. Admin can add them in Settings.'};
+ document.querySelectorAll('.ym_b').forEach(x=>x.onchange=draw);draw();
+ $('#ym_no').onclick=()=>$('#mo').innerHTML='';
+ $('#ym_go').onclick=async()=>{const to=$('#ym_to').value.trim(),btn=$('#ym_go');
+  if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){toast('Enter a valid mail id');return}
+  if(files.reduce((n,f)=>n+f.size,0)>18*1048576){toast('Attachments are over 18 MB. Tick fewer brands or use smaller files');return}
+  if(!qmUrl()){toast('Add the mail script URL in Settings first');return}
+  btn.disabled=true;btn.textContent='Sending…';
+  try{const out=[];for(const f of files){const b=await yget(f);if(!b)throw new Error('File not found: '+f.name);
+     const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(b)});out.push({name:f.name,type:f.type,data})}
+   const r=await fetch(qmUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:await sbToken(),from:YM,to,subject:$('#ym_s').value,body:$('#ym_t').value,files:out})});
+   const t=(await r.text()).trim();if(t!==(out.length?'ok:files':'ok'))throw new Error(t.slice(0,120));
+   done(to);$('#mo').innerHTML='';toast('Mail sent to '+to)}
+  catch(x){btn.disabled=false;btn.textContent='Send mail';toast('Not confirmed: '+x.message+'. Check Sent before retrying.')}}}
+/* lead intro mail: Kinco keeps its own mail, other brands go from Ymail */
+lmail=inMail=id=>{const l=S.leads.find(x=>x.id==id);if(!l||(ME().eng&&l.owner!==ME().u))return;
+ $('#mo').innerHTML=`<div class="mo"><div class="mb" style="max-width:420px"><h3>Introduction mail – ${e(l.company||'')}</h3><p><button id="pk_k">Kinco mail</button> <button id="pk_y">Other brands (Ymail)</button> <button class="b2" id="pk_no">Cancel</button></p></div></div>`;
+ $('#pk_k').onclick=()=>leadMail(id);
+ $('#pk_y').onclick=()=>ymail('Introduction mail – '+(l.company||''),l.email,m=>{l.email=m;l.intro=today();sv()});
+ $('#pk_no').onclick=()=>$('#mo').innerHTML=''};
+</script>
 </body></html>
